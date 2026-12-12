@@ -599,7 +599,12 @@ struct DetailView: View {
 
     private func heroPrimaryLabel(detail: JellyfinItemDetail) -> String {
         if detail.type == "Series" {
-            return preferredEpisode == nil ? "Ver episodios" : (preferredEpisode?.resumePositionSeconds != nil ? "Continuar" : "Reproducir")
+            guard let episode = preferredEpisode else { return "Ver episodios" }
+            // PX-06: name the episode in the CTA so "Continuar" is never
+            // ambiguous on a long series.
+            return episode.resumePositionSeconds != nil
+                ? "Continuar \(episode.episodeLabel)"
+                : "Reproducir \(episode.episodeLabel)"
         }
         return detail.resumePositionSeconds != nil ? "Continuar" : "Reproducir"
     }

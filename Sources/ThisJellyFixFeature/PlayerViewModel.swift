@@ -650,6 +650,9 @@ final class PlayerViewModel {
     /// Stream URL of the current playback — the PiP context carries it so the
     /// root view can rebuild the fullscreen player after a floating window.
     private var currentStreamURL: URL?
+    /// Last URL handed to the engine, kept even when `prepare` FAILS so the
+    /// error overlay can retry the exact same stream (PX-03).
+    private var lastRequestedStreamURL: URL?
     /// True once the engine has been stopped (view disappeared).
     private(set) var engineStopped = false
     /// A stop report was already sent for this item — teardown must not
@@ -674,6 +677,9 @@ final class PlayerViewModel {
 
     func prepareStream(url: URL, startPosition: Double? = nil) async {
         do {
+            // Remembered BEFORE the attempt: a failed prepare still leaves the
+            // error overlay a URL to retry (PX-03).
+            lastRequestedStreamURL = url
             // Fresh attempt: a stale error must not block the exit handoff later.
             errorMessage = nil
             #if os(iOS)
@@ -700,6 +706,19 @@ final class PlayerViewModel {
             engine.setVideoFill(isFill)
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    /// Retry the last stream after a failure (PX-03). Resumes where playback
+    /// died instead of jumping back to the original start position.
+    func retryPlayback() async {
+        guard let url = lastRequestedStreamURL, !engineStopped else { return }
+        let resume = currentTime > 1 ? currentTime : nil
+        await prepareStream(url: url, startPosition: resume)
+        guard errorMessage == nil, !Task.isCancelled else { return }
+        await togglePlayPause()
+        if let resume {
+            await seek(to: resume)
         }
     }
 

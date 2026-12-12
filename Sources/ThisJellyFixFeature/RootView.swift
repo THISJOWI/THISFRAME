@@ -785,10 +785,19 @@ private struct ServerConnectionView: View {
                         .font(.largeTitle.bold())
                     Text("Tu biblioteca. A tu manera.")
                         .foregroundStyle(.secondary)
+                    // PX-01: with no server saved the screen looked like a
+                    // dead form. Say what to do next.
+                    if model.savedServers.isEmpty {
+                        Text("Conecta con tu servidor Jellyfin para empezar.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.top, 2)
+                    }
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Servidor Jellyfin")
+                    Text(model.savedServers.isEmpty ? "Servidor Jellyfin" : "Añadir otro servidor")
                         .font(.headline)
                     TextField("https://jellyfin.example.com", text: $model.address)
                         .textContentType(.URL)

@@ -97,6 +97,9 @@ struct PlayerView: View {
     @State private var showingEpisodeList = false
     /// Playback settings sheet: quality, speed, audio and subtitles in one place.
     @State private var showingPlaybackSettings = false
+    /// A retry from the error overlay is in flight (the button shows a spinner
+    /// and cannot be tapped twice).
+    @State private var isRetrying = false
 
     /// Subtitle size preference (UserDefaults key from SubtitleSizeSettings).
     /// @AppStorage watches UserDefaults live — the overlay updates the moment
@@ -695,10 +698,30 @@ struct PlayerView: View {
                             .font(.largeTitle)
                             .foregroundStyle(.orange)
                         Text(error)
-                        Button("Cerrar") { dismissPlayer() }
+                            .multilineTextAlignment(.center)
+                        HStack(spacing: 12) {
+                            Button {
+                                Task {
+                                    isRetrying = true
+                                    await viewModel.retryPlayback()
+                                    isRetrying = false
+                                }
+                            } label: {
+                                if isRetrying {
+                                    ProgressView()
+                                } else {
+                                    Text("Reintentar")
+                                }
+                            }
                             .buttonStyle(.borderedProminent)
                             .tint(MareaTheme.Colors.accent)
+                            .disabled(isRetrying)
+
+                            Button("Cerrar") { dismissPlayer() }
+                                .buttonStyle(.bordered)
+                        }
                     }
+                    .padding(24)
                 }
             }
 
@@ -746,6 +769,21 @@ struct PlayerView: View {
                 dismissPlayer()
                 return .handled
             }
+            #if os(macOS)
+            // PX-05: desktop playback shortcuts. Space toggles, arrows scrub.
+            .onKeyPress(.space) {
+                Task { await viewModel.togglePlayPause() }
+                return .handled
+            }
+            .onKeyPress(.leftArrow) {
+                Task { await viewModel.seekRelative(-10) }
+                return .handled
+            }
+            .onKeyPress(.rightArrow) {
+                Task { await viewModel.seekRelative(10) }
+                return .handled
+            }
+            #endif
             #if os(tvOS)
             // E8: tvOS has no close control — the Menu button was a dead end.
             .onExitCommand { dismissPlayer() }

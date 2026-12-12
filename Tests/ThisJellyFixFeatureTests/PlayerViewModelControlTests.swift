@@ -73,6 +73,17 @@ final class PlayerViewModelControlTests: XCTestCase {
         XCTAssertTrue(fired)
     }
 
+    // MARK: - Retry (PX-03)
+
+    /// Without a prior stream there is nothing to retry: the error overlay's
+    /// button must be a no-op instead of re-entering prepare with a bogus URL.
+    func testRetryPlaybackWithoutPriorStreamIsNoop() async {
+        let vm = PlayerViewModel()
+        await vm.retryPlayback()
+        XCTAssertNil(vm.errorMessage)
+        XCTAssertFalse(vm.isPlaying)
+    }
+
     // MARK: - Subtitles single-renderer invariant
 
     func testSelectSubtitleTrackRoutesExclusivelyToOverlay() async {
