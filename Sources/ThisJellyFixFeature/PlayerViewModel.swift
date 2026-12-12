@@ -36,6 +36,15 @@ final class PlayerViewModel {
     var duration: Double = 0
     var playbackRate: Float = 1.0
     var isSeeking = false
+    /// True while the engine reports a stalled/rebuffering stream — the UI
+    /// shows the same spinner as a seek so a frozen frame is never silent
+    /// (PLAY-02).
+    var isBuffering = false
+    /// Tick re-entrance guard: the 0.5 s timer spawns a Task per fire and the
+    /// task may outlive the interval (network calls, now-playing updates).
+    /// Overlapping ticks duplicated work and re-entered track refreshes
+    /// before the first finished (PLAY-05).
+    private var tickInFlight = false
     /// Target of a seek requested while another one is still in flight — the
     /// running pass hands over to it instead of stacking concurrent position sets.
     var pendingSeekTarget: Double?
@@ -123,17 +132,24 @@ final class PlayerViewModel {
     private var segmentClient: any JellyfinSegmentProviding
     private var segmentsLoaded = false
     private var segmentsLoadAttempts = 0
+    /// A segment fetch is in flight: the 0.5 s tick must not stack a second
+    /// request (each overlap burned one of the 3 attempts).
+    private var segmentsLoadInFlight = false
     private var skipInProgress = false
 
     // MARK: - Dependencies
     /// The one and only engine — the view hosts `engine.playerLayer` and the
     /// PiP coordinator hands the same layer to the system window.
     let engine: AVPlaybackEngine
-    private var updateTimer: Timer?
+    // Both timers are created and mutated on the main actor only. They are
+    // `nonisolated(unsafe)` so `deinit` (nonisolated) can invalidate them;
+    // `Timer.invalidate()` / CFRunLoopTimerInvalidate is safe to call from any
+    // thread, and this is the only non-main access (ARCH-06).
+    nonisolated(unsafe) private var updateTimer: Timer?
     /// Fast cue refresh while an EXTERNAL track is composed client-side —
     /// riding the 0.5 s reporting tick made subtitles appear up to half a
     /// second late ("subtítulos desfasados").
-    private var subtitleTimer: Timer?
+    nonisolated(unsafe) private var subtitleTimer: Timer?
     private var tracksLoaded = false
     private var trackLoadAttempts = 0
     private var timerTickCount = 0
@@ -492,6 +508,7 @@ final class PlayerViewModel {
         case .failed(let message):
             TJFLog("engine FAILED item=\(itemId ?? "nil"): \(message)")
             isPlaying = false
+            isBuffering = false
             if errorMessage == nil {
                 errorMessage = message
             }
@@ -506,9 +523,21 @@ final class PlayerViewModel {
             // Natural end — credits/next-episode UI keep showing, no error.
             TJFLog("engine ENDED item=\(itemId ?? "nil")")
             isPlaying = false
+            isBuffering = false
             finishCurrentItem()
-        case .buffering, .loading, .ready, .playing, .paused, .idle:
-            break
+        case .buffering, .loading:
+            isBuffering = true
+        case .ready:
+            isBuffering = false
+        case .playing:
+            // Ground truth from the engine: clears the spinner the moment
+            // playback resumes after a stall.
+            isBuffering = false
+            isPlaying = true
+        case .paused:
+            isBuffering = false
+        case .idle:
+            isBuffering = false
         }
     }
 
@@ -959,6 +988,7 @@ final class PlayerViewModel {
         segmentMarkers = []
         segmentsLoaded = false
         segmentsLoadAttempts = 0
+        segmentsLoadInFlight = false
         skipInProgress = false
         activeSegment = nil
         segmentCountdown = nil
@@ -1307,7 +1337,9 @@ final class PlayerViewModel {
         // reporting stale progress forever.
         guard updateTimer == nil else { return }
         updateTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in            Task { @MainActor [weak self] in
-                guard let self else { return }
+                guard let self, !self.tickInFlight else { return }
+                self.tickInFlight = true
+                defer { self.tickInFlight = false }
                 #if os(iOS)
                 // Emisión Cast: el engine local está parado — sus lecturas
                 // congelarían la UI en la posición del corte. El estado
@@ -1436,8 +1468,10 @@ final class PlayerViewModel {
     /// Fetches skip markers once per playback session. Network/plugin failures
     /// degrade silently after a couple of attempts — the player works normally.
     private func loadSegmentsIfNeeded() async {
-        guard !segmentsLoaded else { return }
+        guard !segmentsLoaded, !segmentsLoadInFlight else { return }
         guard reportingConfigured, let serverURL, let token, let userId, let itemId else { return }
+        segmentsLoadInFlight = true
+        defer { segmentsLoadInFlight = false }
         segmentsLoadAttempts += 1
         do {
             let markers = try await segmentClient.fetchSegments(
@@ -2644,5 +2678,13 @@ final class PlayerViewModel {
         }
         #endif
         stopSync(reportStop: true)
+    }
+
+    /// ARCH-06: the timers are invalidated in `stopUpdating()`, but a VM that
+    /// is released without that call (error path, test, early teardown) used
+    /// to leave both timers firing on the run loop forever.
+    deinit {
+        updateTimer?.invalidate()
+        subtitleTimer?.invalidate()
     }
 }

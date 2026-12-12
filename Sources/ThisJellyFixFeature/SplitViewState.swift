@@ -10,6 +10,7 @@ import Observation
 /// playing, the sidebar collapses too: `.detailOnly` while the player is up, then
 /// the previous value (usually `.all`, or whatever the user last chose) is
 /// restored on dismissal so the sidebar returns exactly as it was.
+@MainActor
 @Observable
 final class SplitViewState {
     static let shared = SplitViewState()

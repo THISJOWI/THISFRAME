@@ -31,10 +31,14 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
     private var _videoSize: CGSize = .zero
     private var _duration: Double = 0
     private var desiredRate: Float = 1.0
+    /// True when an interruption paused playback and the system asked to
+    /// resume it. Guarded by `stateLock` (notification threads vs. main).
+    private var resumeAfterInterruption = false
 
     private var itemObservations: [NSKeyValueObservation] = []
     private var playerObservations: [NSKeyValueObservation] = []
     private var endObserver: NSObjectProtocol?
+    private var failureObserver: NSObjectProtocol?
     #if os(iOS)
     private var routeObserver: NSObjectProtocol?
     private var interruptionObserver: NSObjectProtocol?
@@ -69,6 +73,25 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
     /// must not populate the new item's lists.
     private var generation = 0
 
+    // MARK: Stall watchdog (PLAY-01)
+    //
+    // `status == .failed` only covers a failure to LOAD. A stream that dies
+    // mid-playback (server restart, wifi drop, CDN cut) keeps `status ==
+    // .readyToPlay` and just freezes: no error, no spinner, no retry. The
+    // watchdog samples the playhead while rate > 0 and turns a frozen item
+    // into first a buffering signal and then an actionable failure.
+    private let watchdogQueue = DispatchQueue(label: "com.thisjellyfix.playback.watchdog")
+    /// Touched only on `watchdogQueue` (and cancelled from `deinit`).
+    private var watchdog: DispatchSourceTimer?
+    /// Playhead at the previous tick; -1 = no baseline yet.
+    private var watchdogLastPosition: Double = -1
+    private var watchdogStalledTicks = 0
+    private var watchdogBufferingNotified = false
+    /// 2 s ticks → spinner after ~6 s, hard failure after ~30 s.
+    private let watchdogTickInterval: TimeInterval = 2
+    private let watchdogBufferingTicks = 3
+    private let watchdogFailureTicks = 15
+
     public init() {
         player = AVPlayer()
         // Selection is 100% explicit (VM calls selectSubtitleTrack). Left at
@@ -97,6 +120,9 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
         }
+        if let failureObserver {
+            NotificationCenter.default.removeObserver(failureObserver)
+        }
         #if os(iOS)
         if let routeObserver {
             NotificationCenter.default.removeObserver(routeObserver)
@@ -108,6 +134,10 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
             NotificationCenter.default.removeObserver(mediaServicesObserver)
         }
         #endif
+        watchdogQueue.sync {
+            watchdog?.cancel()
+            watchdog = nil
+        }
         #if !os(visionOS)
         airplayLock.lock()
         airplayTimeout?.cancel()
@@ -124,6 +154,7 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
         let prepareStartedAt = Date()
 
         clearItemObservations()
+        stopWatchdog()
         // Native legible subtitles are disabled (-1) so AVPlayer never renders
         // duplicate background-less subtitles alongside the black-box overlay.
         // A pending PiP language belongs to the previous item: the VM
@@ -178,11 +209,13 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
         }
         #endif
         player.rate = desiredRate
+        startWatchdog()
         notify(.playing)
     }
 
     public func pause() {
         player.pause()
+        stopWatchdog()
         notify(.paused)
     }
 
@@ -191,6 +224,7 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
     }
 
     public func stopSync() {
+        stopWatchdog()
         player.pause()
         clearItemObservations()
         generation += 1 // orphan any in-flight track load
@@ -215,8 +249,13 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
         // (checked continuation would hang).
         guard player.currentItem != nil else { return }
         let time = CMTime(seconds: max(0, seconds), preferredTimescale: 600)
+        // PLAY-07: `.zero` tolerance forced a byte-exact seek, which on HLS
+        // means fetching and decoding to an arbitrary keyframe. A quarter
+        // second is imperceptible and lets AVPlayer land on the nearest
+        // segment boundary (especially relevant on tvOS/Apple TV).
+        let tolerance = CMTime(seconds: 0.25, preferredTimescale: 600)
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-            player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { _ in
+            player.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance) { _ in
                 cont.resume()
             }
         }
@@ -425,9 +464,15 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
                 guard let self else { return }
                 // Buffering while rate > 0: surface it so the UI can show the
                 // spinner instead of a frozen frame with no explanation.
+                // PLAY-02: the same callback must also clear buffering once
+                // playback resumes, or the spinner stays forever (nothing else
+                // emitted a "playing" signal after a stall).
                 if self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate,
                    self.player.rate > 0 {
                     self.notify(.buffering)
+                } else if self.player.timeControlStatus == .playing,
+                          self.player.rate > 0 {
+                    self.notify(.playing)
                 }
             }
         )
@@ -483,26 +528,72 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
                 }
             }
         }
-        // Interruptions (Siri, calls) and media-services resets desync playback
-        // and AirPlay silently — at minimum they must be visible in the log.
+        // Interruptions (Siri, calls) and media-services resets used to be
+        // logged only: audio came back but the player stayed paused forever
+        // (or resumed silently with a dead audio session). PLAY-03: honour
+        // the interruption lifecycle instead.
         interruptionObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.interruptionNotification,
             object: nil,
             queue: nil
-        ) { note in
+        ) { [weak self] note in
             let rawType = (note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt).map(String.init) ?? "?"
             let rawReason = (note.userInfo?[AVAudioSessionInterruptionReasonKey] as? UInt).map(String.init) ?? "?"
-            TJFLog("airplay: audio interruption type=\(rawType) reason=\(rawReason)")
+            TJFLog("audio: interruption type=\(rawType) reason=\(rawReason)")
+            guard let self,
+                  let rawType = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: rawType)
+            else { return }
+            switch type {
+            case .began:
+                // Only remember an interruption that actually stopped playback.
+                self.setResumeAfterInterruption(self.player.rate > 0)
+                self.pause()
+            case .ended:
+                let rawOptions = note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+                let options = AVAudioSession.InterruptionOptions(rawValue: rawOptions)
+                guard options.contains(.shouldResume), self.shouldResumeAfterInterruption else {
+                    self.setResumeAfterInterruption(false)
+                    return
+                }
+                self.setResumeAfterInterruption(false)
+                self.reactivateAudioSession()
+                self.play()
+            @unknown default:
+                break
+            }
         }
         mediaServicesObserver = NotificationCenter.default.addObserver(
             forName: AVAudioSession.mediaServicesWereResetNotification,
             object: nil,
             queue: nil
-        ) { _ in
-            TJFLog("airplay: media services were RESET — player may need rebuild")
+        ) { [weak self] _ in
+            TJFLog("audio: media services were RESET — reactivating session")
+            self?.reactivateAudioSession()
+            guard let self, self.player.currentItem != nil else { return }
+            if self.shouldResumeAfterInterruption {
+                self.setResumeAfterInterruption(false)
+                self.play()
+            }
         }
         #endif
     }
+
+    private var shouldResumeAfterInterruption: Bool {
+        withStateLock { resumeAfterInterruption }
+    }
+
+    private func setResumeAfterInterruption(_ value: Bool) {
+        withStateLock { resumeAfterInterruption = value }
+    }
+
+    #if os(iOS)
+    /// Re-activates the playback session after an interruption reset.
+    private func reactivateAudioSession() {
+        do { try AVAudioSession.sharedInstance().setActive(true) }
+        catch { TJFLog("audio session: reactivate FAILED \(error)") }
+    }
+    #endif
 
     #if !os(visionOS)
     /// A receiver was picked → connection window opens (10 s deadline).
@@ -605,6 +696,7 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
                     let message = observedItem.error?.localizedDescription
                         ?? "El formato no puede reproducirse en este dispositivo."
                     TJFLog("AVPlayer item failed: \(message ?? "?")")
+                    self.stopWatchdog()
                     self.notify(.failed(message ?? "La reproducción ha fallado."))
                 default:
                     break
@@ -621,7 +713,26 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
             // A stale item's end (queued before an episode swap) must never
             // complete the new item.
             guard let self, self.generation == gen else { return }
+            self.stopWatchdog()
             self.notify(.ended(itemID: itemID))
+        }
+
+        // Mid-playback failure (PLAY-01). `.status == .failed` only covers a
+        // failure to LOAD; when an already-ready stream dies (server restart,
+        // network drop) AVPlayer posts this instead and `.status` stays
+        // `.readyToPlay`. Without this observer the screen froze silently.
+        failureObserver = NotificationCenter.default.addObserver(
+            forName: .AVPlayerItemFailedToPlayToEndTime,
+            object: item,
+            queue: .main
+        ) { [weak self] note in
+            guard let self, self.generation == gen else { return }
+            let error = note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error
+            let message = error?.localizedDescription
+                ?? "Se ha perdido la conexión con el servidor."
+            TJFLog("AVPlayer failedToPlayToEnd: \(message)")
+            self.stopWatchdog()
+            self.notify(.failed(message))
         }
 
         // presentationSize lands on the first decoded frame (KVO-able).
@@ -686,6 +797,70 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
             self.endObserver = nil
+        }
+        if let failureObserver {
+            NotificationCenter.default.removeObserver(failureObserver)
+            self.failureObserver = nil
+        }
+    }
+
+    // MARK: - Stall watchdog
+
+    private func startWatchdog() {
+        watchdogQueue.async { [weak self] in
+            guard let self else { return }
+            self.watchdog?.cancel()
+            self.watchdogLastPosition = -1
+            self.watchdogStalledTicks = 0
+            self.watchdogBufferingNotified = false
+            let timer = DispatchSource.makeTimerSource(queue: self.watchdogQueue)
+            timer.schedule(deadline: .now() + self.watchdogTickInterval,
+                           repeating: self.watchdogTickInterval)
+            timer.setEventHandler { [weak self] in self?.watchdogTick() }
+            self.watchdog = timer
+            timer.resume()
+        }
+    }
+
+    private func stopWatchdog() {
+        watchdogQueue.async { [weak self] in
+            guard let self else { return }
+            self.watchdog?.cancel()
+            self.watchdog = nil
+            self.watchdogLastPosition = -1
+            self.watchdogStalledTicks = 0
+            self.watchdogBufferingNotified = false
+        }
+    }
+
+    /// Runs on `watchdogQueue`. Turns "playhead not moving with rate > 0"
+    /// into buffering (≈6 s) and then a real failure (≈30 s).
+    private func watchdogTick() {
+        guard player.currentItem != nil else { return }
+        // Paused / rate 0 is a legitimate standstill.
+        guard player.rate > 0 else {
+            watchdogStalledTicks = 0
+            watchdogLastPosition = -1
+            return
+        }
+        let position = player.currentTime().seconds
+        guard position.isFinite else { return }
+        if watchdogLastPosition < 0 || position - watchdogLastPosition >= 0.25 {
+            watchdogLastPosition = position
+            watchdogStalledTicks = 0
+            watchdogBufferingNotified = false
+            return
+        }
+        watchdogStalledTicks += 1
+        if watchdogStalledTicks >= watchdogBufferingTicks, !watchdogBufferingNotified {
+            watchdogBufferingNotified = true
+            TJFLog("watchdog: playhead frozen at \(String(format: "%.1f", position))s — buffering")
+            notify(.buffering)
+        }
+        if watchdogStalledTicks >= watchdogFailureTicks {
+            TJFLog("watchdog: no progress for \(Int(watchdogTickInterval) * watchdogFailureTicks)s — failing")
+            stopWatchdog()
+            notify(.failed("La reproducción se ha detenido. Comprueba la conexión e inténtalo de nuevo."))
         }
     }
 

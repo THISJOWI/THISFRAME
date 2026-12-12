@@ -661,11 +661,12 @@ struct PlayerView: View {
             // Seek/buffering feedback — the transport is working even though
             // the picture hasn't caught up yet.
             .overlay {
-                if viewModel.isSeeking {
+                if viewModel.isSeeking || viewModel.isBuffering {
                     ProgressView()
                         .controlSize(.large)
                         .tint(.white)
                         .transition(.opacity)
+                        .accessibilityLabel(viewModel.isSeeking ? "Buscando" : "Cargando")
                 }
             }
 
@@ -1412,6 +1413,7 @@ private struct ControlsOverlay: View {
                 let target = max(0, viewModel.currentTime - 15)
                 Task { await viewModel.seek(to: target) }
             }
+            .accessibilityLabel("Retroceder 15 segundos")
 
             Button(action: { Task { await viewModel.togglePlayPause() } }) {
                 Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
@@ -1420,11 +1422,13 @@ private struct ControlsOverlay: View {
                     .frame(width: 84, height: 84)
                     .shadow(radius: 4)
             }
+            .accessibilityLabel(viewModel.isPlaying ? "Pausar" : "Reproducir")
 
             transportButton(icon: "goforward.30", size: 34, disabled: false) {
                 let target = min(viewModel.duration, viewModel.currentTime + 30)
                 Task { await viewModel.seek(to: target) }
             }
+            .accessibilityLabel("Avanzar 30 segundos")
         }
     }
 
