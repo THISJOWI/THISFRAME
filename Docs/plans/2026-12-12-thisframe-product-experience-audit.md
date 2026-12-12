@@ -84,3 +84,18 @@ Cada hallazgo se clasifica por severidad y esfuerzo estimado.
 - Los tokens de diseño viven en `Sources/ThisJellyFixFeature/DesignSystem/MareaTheme.swift`.
 - No editar `thisjellyfix.xcodeproj` directamente; cambios de proyecto pasan por `project.yml` + `xcodegen`.
 - Los tests solo corren con SwiftPM en macOS host (`swift test`); las ramas iOS/tvOS/visionOS requieren `xcodebuild`.
+
+## 9. Registro de implementación (2026-12-12)
+
+| ID | Estado | Qué se hizo / verificación |
+|---|---|---|
+| PX-01 | ✅ Hecho | Orientación clara en onboarding y campo "Añadir otro servidor" cuando ya hay uno guardado. |
+| PX-02 | ✅ Hecho (pendiente validar en dispositivo) | `.focusSection()` por fila, lista de episodios y chips en tvOS para que el foco no se pierda al cruzar filas. Requiere una pasada con el mando en un Apple TV real. |
+| PX-03 | ✅ Hecho | `retryPlayback()` reintenta el último stream en la posición del fallo; botón "Reintentar" en el overlay de error. |
+| PX-04 | ✅ Hecho | `MareaImageView` muestra un skeleton shimmer en vez de un spinner desnudo mientras carga; `SkeletonView` admite caja flexible. |
+| PX-05 | ✅ Hecho | Atajos macOS en el reproductor: espacio y flechas ←/→. |
+| PX-06 | ✅ Hecho | El CTA de serie nombra el episodio: "Continuar T1 E5". |
+| PX-07 | ✅ Verificado | Todos los `Color(red:)` viven en `MareaTheme`; el único `.white` restante es el tinte del picker de AirPlay del sistema (`AVRoutePickerView`), que exige `UIColor`. |
+| PX-08 | ✅ Verificado | AirPlay, `isExternalPlaybackActive` y `routeState` ya están protegidos con `#if !os(visionOS)`; el picker solo existe en iOS/macOS. |
+| PX-09 | ✅ Verificado | Ya existe selector propio: botón Cast en los controles del reproductor → `CastDevicePickerSheet` (iOS). |
+

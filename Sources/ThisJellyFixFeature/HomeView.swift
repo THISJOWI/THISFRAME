@@ -579,6 +579,10 @@ struct HomeView: View {
                     }
                     .padding(.horizontal, MareaTheme.Spacing.xl)
                 }
+                #if os(tvOS)
+                // PX-02: the chip strip is a focus section of its own.
+                .focusSection()
+                #endif
             }
         }
     }

@@ -91,6 +91,11 @@ struct RowSection: View {
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.viewAligned)
+        #if os(tvOS)
+        // PX-02: one focus section per row so the remote moves predictably
+        // between shelves instead of getting stuck at the row edge.
+        .focusSection()
+        #endif
     }
 
     #if os(macOS)

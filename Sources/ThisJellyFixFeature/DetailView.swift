@@ -830,6 +830,11 @@ struct DetailView: View {
                             }
                         }
                     }
+                    #if os(tvOS)
+                    // PX-02: the episode list is its own focus section so the
+                    // remote can leave the hero and land here cleanly.
+                    .focusSection()
+                    #endif
                     // A failed refresh leaves the list usable and says so.
                     if let episodesError {
                         errorBanner(episodesError, systemImage: "exclamationmark.triangle.fill", tint: .orange)

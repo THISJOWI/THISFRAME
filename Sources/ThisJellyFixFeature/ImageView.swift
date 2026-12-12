@@ -186,9 +186,15 @@ struct MareaImageView: View {
                 artwork(image)
                     .transition(.opacity)
             } else if loader.isLoading {
-                ProgressView()
-                    .mareaRatioBox(aspectRatio, contentMode: .fit)
-                    .transition(.opacity)
+                // PX-04: the same shimmering box the artwork will occupy, not
+                // a bare spinner that jumps to a placeholder when it fails.
+                SkeletonView(
+                    width: width,
+                    height: height,
+                    aspectRatio: aspectRatio,
+                    cornerRadius: isFlexible ? 0 : MareaTheme.Radius.card
+                )
+                .transition(.opacity)
             } else {
                 placeholderBox
                     .transition(.opacity)

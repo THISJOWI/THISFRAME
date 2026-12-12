@@ -49,9 +49,13 @@ private struct SkeletonSizing: ViewModifier {
             content
                 .frame(maxWidth: .infinity)
                 .aspectRatio(aspectRatio, contentMode: .fit)
-        } else {
+        } else if width > 0 || height > 0 {
             content
                 .frame(width: width, height: height)
+        } else {
+            // Flexible box (hero / full-bleed): fill whatever the caller gives.
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 }
