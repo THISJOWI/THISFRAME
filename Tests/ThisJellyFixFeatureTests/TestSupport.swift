@@ -60,3 +60,12 @@ final class MockAuthClient: JellyfinAuthenticating, @unchecked Sendable {
         return try validateTokenResult.get()
     }
 }
+
+/// Records server-side revocations without touching the network.
+final class MockSessionRevoker: JellyfinSessionRevoking, @unchecked Sendable {
+    private(set) var revokedTokens: [String] = []
+
+    func revokeSession(serverURL: URL, token: String, deviceId: String) async {
+        revokedTokens.append(token)
+    }
+}

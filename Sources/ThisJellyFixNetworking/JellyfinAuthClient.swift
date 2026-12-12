@@ -65,6 +65,60 @@ public protocol JellyfinAuthenticating: Sendable {
     ) async throws -> JellyfinUser
 }
 
+// MARK: - Session revocation
+
+/// Server-side logout. Separate from `JellyfinAuthenticating` on purpose:
+/// adding a requirement there would break every existing conformer/mock.
+public protocol JellyfinSessionRevoking: Sendable {
+    /// Best-effort `POST /Sessions/Logout`. Never throws — logout must keep
+    /// working offline and must never be blocked by a dead server.
+    func revokeSession(serverURL: URL, token: String, deviceId: String) async
+}
+
+public struct JellyfinSessionRevoker: JellyfinSessionRevoking {
+    private let session: any JellyfinNetworkSession
+
+    public init(session: any JellyfinNetworkSession = URLSession.shared) {
+        self.session = session
+    }
+
+    public func revokeSession(serverURL: URL, token: String, deviceId: String) async {
+        var request = URLRequest(url: serverURL.appendingPathComponent("Sessions/Logout"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 8
+        // Token travels in headers, never in the URL (SEC-02).
+        request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
+        request.setValue(Self.authorizationHeader(deviceId: deviceId, token: token),
+                         forHTTPHeaderField: "Authorization")
+        do {
+            let (_, response) = try await session.data(for: request)
+            if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
+                TJFLog("logout: server revocation returned \(http.statusCode)")
+            }
+        } catch {
+            TJFLog("logout: server revocation failed — \(error.localizedDescription)")
+        }
+    }
+
+    private static func authorizationHeader(deviceId: String, token: String) -> String {
+        "MediaBrowser Client=\"thisjellyfix\", Device=\"\(deviceOS)\", DeviceId=\"\(deviceId)\", Version=\"0.1\", Token=\"\(token)\""
+    }
+
+    private static var deviceOS: String {
+        #if os(macOS)
+        "macOS"
+        #elseif os(iOS)
+        "iOS"
+        #elseif os(tvOS)
+        "tvOS"
+        #elseif os(visionOS)
+        "visionOS"
+        #else
+        "unknown"
+        #endif
+    }
+}
+
 // MARK: - Implementation
 
 public struct JellyfinAuthClient: JellyfinAuthenticating {

@@ -33,9 +33,21 @@ private enum KeychainConstants {
     /// -34018 and the caller's `try?` swallowed it. Net effect on device:
     /// API keys and the session token were never stored.
     ///
-    /// iCloud Keychain (`kSecAttrSynchronizable`) is what still shares
-    /// secrets across the user's devices — it needs no shared group.
-    static let useSynchronizable = true
+    /// iCloud Keychain (`kSecAttrSynchronizable`) used to share secrets across
+    /// the user's devices. That is deliberately OFF now (SEC-04): a Jellyfin
+    /// token is a bearer credential for one person's server — replicating it
+    /// to every device on the iCloud account, with no re-authentication, is a
+    /// privacy hazard (shared/family devices, lost device). Each device logs
+    /// in once and keeps its own credential.
+    static let useSynchronizable = false
+
+    /// Explicit accessibility class (SEC-04). Without `kSecAttrAccessible`
+    /// the item takes the platform default and can only be reasoned about
+    /// implicitly. `AfterFirstUnlock` is the standard for a session token:
+    /// available after the first unlock of a boot (background playback,
+    /// Handoff, PiP keep working) and never restored to a new device
+    /// (`ThisDeviceOnly`).
+    static let accessibility = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
 }
 
 // MARK: - Implementation
@@ -223,6 +235,7 @@ public struct KeychainStore: KeychainStoring {
 
         var query = Self.baseQuery(service: service, key: key)
         query[kSecValueData as String] = data
+        query[kSecAttrAccessible as String] = KeychainConstants.accessibility
 
         // kSecAttrSynchronizable is not supported on the tvOS simulator; guard
         // it so a Debug build there doesn't fail the whole save.
@@ -239,6 +252,7 @@ public struct KeychainStore: KeychainStoring {
             // losing the secret is not.
             var local = Self.baseQuery(service: service, key: key)
             local[kSecValueData as String] = data
+            local[kSecAttrAccessible as String] = KeychainConstants.accessibility
             status = SecItemAdd(local as CFDictionary, nil)
         }
         guard status == errSecSuccess else {
@@ -415,12 +429,12 @@ public struct KeychainStore: KeychainStoring {
 
     // MARK: - Migration
 
-    /// Re-saves any item written without iCloud sync so it can start
-    /// syncing. Runs at most once PER PROCESS per service: a synchronizable
-    /// item is no longer matched by the legacy query, but the init that
-    /// calls this runs constantly (per request via DeviceIdentifier), and
-    /// every SecItemCopyMatching against a foreign-ACL item was another
-    /// dialog candidate.
+    /// Re-writes any item left behind in a previous storage mode so it carries
+    /// the current accessibility class (and stops syncing, since credentials
+    /// are device-only now). Runs at most once PER PROCESS per service: the
+    /// init that calls this runs constantly (per request via
+    /// DeviceIdentifier), and every SecItemCopyMatching against a foreign-ACL
+    /// item was another dialog candidate.
     private func migrateIfNeeded() {
         guard Self.session.markMigrated(service) else { return }
 

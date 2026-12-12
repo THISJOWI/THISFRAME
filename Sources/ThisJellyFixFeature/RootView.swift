@@ -11,6 +11,9 @@ import CoreSpotlight
 #if os(iOS)
 import AVFoundation
 #endif
+#if canImport(ThisJellyFixCast)
+import ThisJellyFixCast
+#endif
 
 public struct ThisFrameRootView: View {
     @State private var model = ServerConnectionModel()
@@ -116,10 +119,7 @@ public struct ThisFrameRootView: View {
                             token: authModel.token ?? "",
                             userId: authModel.currentUser?.id ?? "",
                             userName: authModel.currentUser?.name ?? "",
-                            onLogout: {
-                                authModel.logout()
-                                libraryModel = nil
-                            }
+                            onLogout: performLogout
                         )
                         .environment(discoveryModel)
                         #endif
@@ -180,9 +180,29 @@ public struct ThisFrameRootView: View {
         #endif
         #endif
         .task {
-            if model.server != nil && !authModel.isAuthenticated {
-                _ = await authModel.restoreSession(serverURL: model.server!.baseURL)
+            // SEC-01: the session is scoped to the server it was created for.
+            // `activate` loads it synchronously from the Keychain (correct
+            // first frame), then the token is validated in the background.
+            // A transient failure keeps the stored session (offline entry);
+            // only a rejected token is evicted.
+            if let server = model.server {
+                authModel.activate(serverURL: server.baseURL)
+                _ = await authModel.restoreSession(serverURL: server.baseURL)
             }
+        }
+        // Switching servers must never keep the previous server's token or
+        // library. `ServerConnectionModel.select`/`connect`/`disconnect`
+        // change `server`; rebind auth and drop the library snapshot.
+        .onChange(of: model.server?.baseURL) { _, newURL in
+            libraryModel = nil
+            discoveryModel = nil
+            isLoadingLibrary = false
+            guard let newURL else {
+                authModel.deactivate()
+                return
+            }
+            authModel.activate(serverURL: newURL)
+            Task { _ = await authModel.restoreSession(serverURL: newURL) }
         }
         // MARK: - Handoff reception
         // Browsing: just open the app — nothing extra to do.
@@ -408,7 +428,7 @@ public struct ThisFrameRootView: View {
                         token: token,
                         userId: userId,
                         userName: userName,
-                        onLogout: { authModel.logout(); libraryModel = nil }
+                        onLogout: performLogout
                     )
                 }
 
@@ -439,7 +459,7 @@ public struct ThisFrameRootView: View {
                         token: token,
                         userId: userId,
                         userName: userName,
-                        onLogout: { authModel.logout(); libraryModel = nil }
+                        onLogout: performLogout
                     )
                     .toolbar(.hidden, for: .tabBar)
                     .tag(MareaTab.home)
@@ -447,6 +467,14 @@ public struct ThisFrameRootView: View {
                     SearchView(serverURL: server.baseURL, token: token, userId: userId)
                         .toolbar(.hidden, for: .tabBar)
                         .tag(MareaTab.search)
+
+                    // UI-01: the floating pill shows a "Listas" button, so the
+                    // TabView MUST have a destination for it. Without this tag
+                    // the selection landed on a value with no view and the tab
+                    // appeared dead on iOS 17–25.
+                    ListsView(serverURL: server.baseURL, token: token, userId: userId)
+                        .toolbar(.hidden, for: .tabBar)
+                        .tag(MareaTab.listas)
 
                     NavigationStack {
                         SettingsView()
@@ -500,6 +528,26 @@ public struct ThisFrameRootView: View {
         .tint(MareaTheme.Colors.accent)
     }
     #endif
+
+    /// Complete sign-out (SEC-03): tear down every surface that would keep the
+    /// session alive (PiP, Cast), drop the in-memory library, revoke the token
+    /// server-side and only then remove the credential of THIS server.
+    /// Other saved servers keep their own sessions.
+    private func performLogout() {
+        #if os(iOS)
+        PipCoordinator.shared.closeFloating()
+        PipCoordinator.shared.stop()
+        #if canImport(ThisJellyFixCast)
+        CastController.shared.disconnect()
+        #endif
+        #endif
+        authModel.logout()
+        // Drop the snapshot so no row from the signed-out account can linger
+        // on screen or be reused if another server is selected next.
+        libraryModel = nil
+        discoveryModel = nil
+        isLoadingLibrary = false
+    }
 
     private func loadLibrary() async {
         guard !isLoadingLibrary else { return }
@@ -672,6 +720,12 @@ final class ServerConnectionModel {
     }
 
     func removeSavedServer(id: JellyfinServer.ID) {
+        // Removing a server must also remove its credential: otherwise a
+        // token for a server the user deleted stays usable in the Keychain.
+        if let target = savedServers.first(where: { $0.id == id }) {
+            do { try ServerSessionStore.delete(serverURL: target.baseURL, from: keychain) }
+            catch { TJFLog("servers: session delete failed — \(error.localizedDescription)") }
+        }
         savedServers.removeAll { $0.id == id }
         do {
             try SavedServersStore.save(savedServers, to: keychain)

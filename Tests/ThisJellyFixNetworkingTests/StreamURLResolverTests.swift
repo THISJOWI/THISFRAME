@@ -151,4 +151,54 @@ final class StreamURLResolverTests: XCTestCase {
         )
         XCTAssertEqual(url.absoluteString, "http://localhost:8096/Videos/i1/stream?static=true&ApiKey=tok")
     }
+
+    // MARK: - SEC-02: token never leaks to a foreign host
+
+    func testDoesNotAddApiKeyToForeignAbsoluteUrl() throws {
+        let url = try XCTUnwrap(
+            StreamURLResolver.resolve(
+                "https://attacker.example.com/video.mp4",
+                serverURL: server,
+                token: "secret"
+            )
+        )
+        XCTAssertEqual(url.host, "attacker.example.com")
+        XCTAssertFalse(url.absoluteString.contains("secret"))
+        XCTAssertFalse(url.absoluteString.lowercased().contains("apikey"))
+    }
+
+    func testPlaybackURLKeepsForeignUrlButStripsOurToken() throws {
+        let url = try XCTUnwrap(
+            StreamURLResolver.playbackURL(
+                directStreamUrl: "https://elsewhere.example.com/Videos/i1/stream",
+                transcodingUrl: nil,
+                serverURL: server,
+                itemId: "i1",
+                token: "secret"
+            )
+        )
+        XCTAssertEqual(url.host, "elsewhere.example.com")
+        XCTAssertFalse(url.absoluteString.contains("secret"))
+    }
+
+    func testForeignUrlWithItsOwnApiKeyIsLeftUntouched() throws {
+        // The server's own key is not ours to remove; we just never ADD ours.
+        let url = try XCTUnwrap(
+            StreamURLResolver.resolve(
+                "https://elsewhere.example.com/v.mp4?ApiKey=server-key",
+                serverURL: server,
+                token: "secret"
+            )
+        )
+        XCTAssertTrue(url.absoluteString.contains("ApiKey=server-key"))
+        XCTAssertFalse(url.absoluteString.contains("secret"))
+    }
+
+    func testHostMatchIsCaseInsensitive() throws {
+        let base = URL(string: "http://LocalHost:8096")!
+        let url = try XCTUnwrap(
+            StreamURLResolver.resolve("http://localhost:8096/Videos/x", serverURL: base, token: "tok")
+        )
+        XCTAssertTrue(url.absoluteString.contains("ApiKey=tok"))
+    }
 }

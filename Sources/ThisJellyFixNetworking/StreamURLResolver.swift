@@ -34,7 +34,27 @@ public enum StreamURLResolver {
             absolute = components.url
         }
         guard let absolute else { return nil }
-        return appendingApiKey(to: absolute, token: token)
+        return authenticating(absolute, serverURL: serverURL, token: token)
+    }
+
+    /// Adds `ApiKey` ONLY when `url` points at the same host as `serverURL`.
+    ///
+    /// SEC-02: Jellyfin may return an ABSOLUTE `DirectStreamUrl` /
+    /// `TranscodingUrl` for any host it likes. Unconditionally appending the
+    /// session token turned the player into a credential leak: a compromised
+    /// or misconfigured server (or a MITM over plain HTTP) could point the app
+    /// at its own host and receive the bearer token in the query string.
+    /// A foreign URL is still returned — playback is attempted without our
+    /// token, so the request simply fails auth instead of leaking.
+    public static func authenticating(_ url: URL, serverURL: URL, token: String) -> URL {
+        guard let urlHost = url.host?.lowercased(),
+              let serverHost = serverURL.host?.lowercased()
+        else { return url }
+        guard urlHost == serverHost else {
+            TJFLog("streamurl: API key withheld — \(urlHost) is not \(serverHost)")
+            return url
+        }
+        return appendingApiKey(to: url, token: token)
     }
 
     /// Adds `ApiKey` when the URL doesn't carry one already (case/underscore
