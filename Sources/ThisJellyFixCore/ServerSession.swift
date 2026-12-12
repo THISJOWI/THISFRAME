@@ -108,8 +108,6 @@ public enum ServerSessionStore {
     /// same `login()`). They are removed afterwards so a later server switch
     /// can never resurrect them.
     public static func migrateLegacyIfNeeded(keychain: any KeychainStoring) {
-        let legacyKeys = [KeychainKey.accessToken, KeychainKey.userId, KeychainKey.userName]
-
         guard let serverString = keychain.read(key: KeychainKey.serverURL),
               let serverURL = (try? ServerAddress.normalizedURL(from: serverString))
                 ?? URL(string: serverString)

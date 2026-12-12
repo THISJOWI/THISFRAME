@@ -182,7 +182,7 @@ private struct FeaturedHeroCard: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 Text(displayTitle)
-                    .font(.system(size: titleSize, weight: .heavy))
+                    .font(.title2.weight(.heavy))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)

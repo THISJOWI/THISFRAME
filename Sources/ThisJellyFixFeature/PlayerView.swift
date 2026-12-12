@@ -551,7 +551,7 @@ struct PlayerView: View {
             .overlay(alignment: .bottom) {
                 if let text = viewModel.subtitleText {
                     Text(text)
-                        .font(.system(size: subtitleFontSize, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 24)

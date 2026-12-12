@@ -446,7 +446,7 @@ struct DetailView: View {
                         .foregroundStyle(.white.opacity(0.7))
 
                     Text(detail.name)
-                        .font(.system(size: heroTitleSize, weight: .heavy))
+                        .font(.title2.weight(.heavy))
                         .foregroundStyle(.white)
                         .lineLimit(2)
                         .minimumScaleFactor(0.72)
