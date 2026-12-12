@@ -144,7 +144,8 @@ final class PlayerViewModel {
     // Both timers are created and mutated on the main actor only. They are
     // `nonisolated(unsafe)` so `deinit` (nonisolated) can invalidate them;
     // `Timer.invalidate()` / CFRunLoopTimerInvalidate is safe to call from any
-    // thread, and this is the only non-main access (ARCH-06).
+    // thread, and this is the only non-main access (ARCH-06). `@Observable`
+    // forbids plain `nonisolated` on mutable stored properties, hence unsafe.
     nonisolated(unsafe) private var updateTimer: Timer?
     /// Fast cue refresh while an EXTERNAL track is composed client-side —
     /// riding the 0.5 s reporting tick made subtitles appear up to half a
