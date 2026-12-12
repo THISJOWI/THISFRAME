@@ -17,6 +17,8 @@ public final class DiscoveryModel: ObservableObject {
 
     // Search (external catalog half)
     public private(set) var catalogResults: [CatalogItem] = []
+    /// Set when the external catalog request fails (UI-07). Nil = healthy.
+    public private(set) var catalogError: String?
 
     // Downloads
     public let coordinator: DownloadCoordinator
@@ -110,14 +112,26 @@ public final class DiscoveryModel: ObservableObject {
     /// External catalog results for `query`, already deduped and marked
     /// against the current library. Returns [] when discovery is off or the
     /// provider fails — the library half of Search is unaffected either way.
+    /// `catalogError` distinguishes "the provider failed" from "no matches"
+    /// (UI-07): swallowing the error showed a dead service as an empty shelf.
     public func searchCatalog(query: String) async -> [CatalogItem] {
         guard hasMetadataProvider else { return [] }
         catalogSearchGeneration &+= 1
         let generation = catalogSearchGeneration
+        catalogError = nil
         let items = await library()
         guard generation == catalogSearchGeneration else { return [] }
-        guard let results = try? await loader.search(query: query, library: items) else { return [] }
+        let results: [CatalogItem]?
+        do {
+            results = try await loader.search(query: query, library: items)
+        } catch {
+            guard generation == catalogSearchGeneration else { return [] }
+            catalogError = "No se pudo consultar el catálogo externo."
+            TJFLog("catalog: search failed — \(error.localizedDescription)")
+            return []
+        }
         guard generation == catalogSearchGeneration else { return [] }
+        guard let results else { return [] }
         catalogResults = results
         return results
     }
@@ -125,6 +139,7 @@ public final class DiscoveryModel: ObservableObject {
     public func clearCatalogResults() {
         catalogSearchGeneration &+= 1
         catalogResults = []
+        catalogError = nil
     }
 
     // MARK: - Downloads
