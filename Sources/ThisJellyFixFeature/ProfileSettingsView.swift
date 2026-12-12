@@ -12,6 +12,9 @@ struct ProfileSettingsView: View {
     var serverURL: URL? = nil
     var token: String? = nil
     var userId: String? = nil
+    /// The avatar sheet shows a "Listo" button; the tab destination does not
+    /// (there is nothing to dismiss).
+    var showsDoneButton: Bool = true
 
     @Environment(\.dismiss) private var dismiss
 
@@ -37,6 +40,7 @@ struct ProfileSettingsView: View {
         serverURL: URL? = nil,
         token: String? = nil,
         userId: String? = nil,
+        showsDoneButton: Bool = true,
         userClient: any JellyfinUserProviding = JellyfinUserClient()
     ) {
         self.userName = userName
@@ -44,6 +48,7 @@ struct ProfileSettingsView: View {
         self.serverURL = serverURL
         self.token = token
         self.userId = userId
+        self.showsDoneButton = showsDoneButton
         self.userClient = userClient
     }
 
@@ -99,13 +104,15 @@ struct ProfileSettingsView: View {
                 .padding(.bottom, 24)
             }
             .background(MareaTheme.Colors.background)
-            .navigationTitle("Configuración del perfil")
+            .navigationTitle("Cuenta")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Listo") { dismiss() }
+                if showsDoneButton {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Listo") { dismiss() }
+                    }
                 }
             }
             .task { await loadProfile() }
@@ -151,6 +158,13 @@ struct ProfileSettingsView: View {
                     Label("Administrador", systemImage: "shield.fill")
                         .font(.caption2)
                         .foregroundStyle(MareaTheme.Colors.accentText)
+                }
+
+                if let serverURL {
+                    Label(serverURL.host ?? serverURL.absoluteString, systemImage: "server.rack")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
             }
 
@@ -208,6 +222,23 @@ struct ProfileSettingsView: View {
                         LanguageSettingsSection()
                         #if os(iOS) || os(macOS)
                         SubtitleProvidersSection()
+                        #endif
+                    }
+                }
+            }
+
+            // Fase 1: integraciones y diagnóstico viven aquí, no en un destino
+            // "Ajustes" paralelo.
+            settingsRow(
+                icon: "gearshape.2",
+                title: "Avanzado",
+                subtitle: "Integraciones y diagnóstico"
+            ) {
+                SettingsSectionScreen(title: "Avanzado") {
+                    VStack(spacing: 16) {
+                        DiagnosticsSection()
+                        #if os(iOS) || os(macOS)
+                        IntegrationsSection()
                         #endif
                     }
                 }

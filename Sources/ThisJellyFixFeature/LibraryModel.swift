@@ -58,6 +58,14 @@ final class LibraryModel {
     /// cold-launch "Dock → app → nothing" bug.
     var hasLoaded = false
 
+    /// When the library last loaded successfully. Drives the freshness
+    /// policy: Home refreshes on appear only when this is older than the
+    /// window, instead of depending on a pull gesture.
+    private(set) var lastLoadedAt: Date?
+
+    /// Default freshness window for automatic refreshes.
+    static let freshnessWindow: TimeInterval = 60
+
     /// Series ids whose "Nueva temporada" was verified by comparing the series
     /// creation date against its seasons' dates (NoveltyClassifier). Cards
     /// only show the badge for ids in this set — never for unwatched series.
@@ -197,9 +205,18 @@ final class LibraryModel {
         if rows.isEmpty, errorMessage == nil {
             errorMessage = "No se pudo cargar la biblioteca."
         } else if !rows.isEmpty {
+            lastLoadedAt = Date()
             SpotlightIndexer.shared.index(allItems, serverURL: serverURL)
             await verifyNewSeasons()
         }
+    }
+
+    /// Refresh only when the snapshot is older than `maxAge` and nothing is
+    /// already in flight. The visible rows stay on screen while it reloads.
+    func refreshIfStale(maxAge: TimeInterval = LibraryModel.freshnessWindow) async {
+        guard !isLoading else { return }
+        if let last = lastLoadedAt, Date().timeIntervalSince(last) < maxAge { return }
+        await load()
     }
 
     /// Loads "Estás viendo" by merging /Items/Resume with /Shows/NextUp.

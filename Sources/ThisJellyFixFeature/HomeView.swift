@@ -355,6 +355,7 @@ struct HomeView: View {
                                 : nil,
                             onPlayDirect: { item in directItem = item },
                             onSeeAll: seeAllAction(for: row.title),
+                            animatesEntrance: !libraryModel.hasLoaded
                         )
 
                         // Keep the editorial order of the reference: local
@@ -384,19 +385,15 @@ struct HomeView: View {
             }
         }
         .background(MareaTheme.Colors.background)
-        .refreshable {
-            async let libraryReload: Void = libraryModel.load()
-            #if os(iOS) || os(macOS)
-            async let discoveryReload: Void = discovery?.loadRows() ?? ()
-            _ = await (libraryReload, discoveryReload)
-            #else
-            await libraryReload
-            #endif
-        }
+        // The pull gesture is gone on purpose: freshness is automatic on
+        // appear and the header button is the explicit fallback.
         .onAppear {
-            // Refresh resume row whenever Home reappears (tab switch, pop back
-            // from DetailView) so "Estás viendo" is never stale.
-            Task { await libraryModel.refreshResume() }
+            Task {
+                await libraryModel.refreshIfStale()
+                // Refresh resume whenever Home reappears (tab switch, pop back
+                // from DetailView) so "Estás viendo" is never stale.
+                await libraryModel.refreshResume()
+            }
         }
 
         #if os(macOS)
@@ -462,6 +459,27 @@ struct HomeView: View {
             }
 
             Spacer()
+
+            // Fase 3: explicit refresh is the visible control; Home no longer
+            // depends on a hidden pull gesture. Rows stay while it reloads.
+            if libraryModel.isLoading {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(onArtwork ? .white : .primary)
+                    .frame(width: 34, height: 34)
+            } else {
+                Button {
+                    Task { await refreshHome() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(onArtwork ? Color.white : Color.primary)
+                        .frame(width: 34, height: 34)
+                        .background(MareaTheme.Colors.glass, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Actualizar inicio")
+            }
 
             HomeActionPill(
                 discovery: discovery,
@@ -559,7 +577,8 @@ struct HomeView: View {
             },
             imageURL: { libraryModel.imageURL(for: $0, wide: false) },
             onPlayDirect: { item in directItem = item },
-            subtitle: picks.first?.reason
+            subtitle: picks.first?.reason,
+            animatesEntrance: !libraryModel.hasLoaded
         )
     }
 
@@ -613,5 +632,17 @@ struct HomeView: View {
             try? await Task.sleep(for: .seconds(2))
             await libraryModel.refreshResume(force: true)
         }
+    }
+
+    /// Explicit refresh (header button): reloads the library and, where it
+    /// exists, the discovery shelves. Visible rows stay on screen while it runs.
+    private func refreshHome() async {
+        async let libraryReload: Void = libraryModel.load()
+        #if os(iOS) || os(macOS)
+        async let discoveryReload: Void = discovery?.loadRows() ?? ()
+        _ = await (libraryReload, discoveryReload)
+        #else
+        await libraryReload
+        #endif
     }
 }

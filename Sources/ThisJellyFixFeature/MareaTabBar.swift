@@ -13,7 +13,7 @@ enum MareaTab: Int, CaseIterable, Hashable {
         case .search: "magnifyingglass"
         case .listas: "list.bullet"
         case .favorites: "heart.fill"
-        case .profile: "gearshape.fill"
+        case .profile: "person.crop.circle.fill"
         }
     }
 
@@ -23,7 +23,7 @@ enum MareaTab: Int, CaseIterable, Hashable {
         case .search: "Buscar"
         case .listas: "Listas"
         case .favorites: "Favoritos"
-        case .profile: "Ajustes"
+        case .profile: "Cuenta"
         }
     }
 

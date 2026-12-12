@@ -18,6 +18,9 @@ struct SearchView: View {
     @State private var catalogResults: [CatalogItem] = []
     @State private var isSearchingCatalog = false
     @State private var selectedFilter: LibraryFilter = .all
+    @State private var scope: SearchScope = .all
+    /// Recent queries, newest first, one per line. Local only — never synced.
+    @AppStorage("search.recentQueries") private var recentQueriesRaw = ""
 
     private let libraryClient: any JellyfinLibraryProviding
 
@@ -26,6 +29,12 @@ struct SearchView: View {
         case movies
         case series
         case genre(String)
+    }
+
+    private enum SearchScope: Hashable {
+        case all
+        case library
+        case catalog
     }
 
     private var filteredResults: [JellyfinMediaItem] {
@@ -56,6 +65,20 @@ struct SearchView: View {
         return nil
     }
 
+    /// The external catalog only exists where discovery does (iOS/macOS) and
+    /// only when a metadata provider is configured.
+    private var catalogConfigured: Bool {
+        #if os(iOS) || os(macOS)
+        discovery?.hasMetadataProvider == true
+        #else
+        false
+        #endif
+    }
+
+    private var recentQueries: [String] {
+        recentQueriesRaw.split(separator: "\n").map(String.init)
+    }
+
     init(
         serverURL: URL,
         token: String,
@@ -72,138 +95,11 @@ struct SearchView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    // Search bar
-                    HStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        TextField("Buscar películas, series…", text: $query)
-                            .textFieldStyle(.plain)
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            #endif
-
-                        if isSearching {
-                            ProgressView()
-                                .scaleEffect(0.8)
-                        } else if !query.isEmpty {
-                            Button {
-                                query = ""
-                                results = []
-                                selectedFilter = .all
-                                searchError = nil
-                                hasSearched = false
-                            } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(14)
-                    .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 14))
-
-                    if hasSearched && !results.isEmpty {
+                    if hasSearched && !results.isEmpty && scope != .catalog {
                         filterBar
                     }
 
-                    // Results
-                    if let searchError, hasSearched && results.isEmpty && catalogResults.isEmpty
-                        && !isSearching && !isSearchingCatalog {
-                        VStack(spacing: 12) {
-                            Image(systemName: "wifi.exclamationmark")
-                                .font(.largeTitle)
-                                .foregroundStyle(.secondary)
-                            Text(searchError)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                            Button("Reintentar") { beginSearch(query) }
-                                .buttonStyle(.bordered)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 60)
-                    } else if hasSearched && results.isEmpty && catalogResults.isEmpty
-                        && !isSearching && !isSearchingCatalog {
-                        VStack(spacing: 12) {
-                            Image(systemName: "magnifyingglass")
-                                .font(.largeTitle)
-                                .foregroundStyle(.secondary)
-                            Text("Sin resultados para \"\(query)\"")
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 60)
-                    } else {
-                        if !results.isEmpty {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text("Tu biblioteca")
-                                    .font(.headline)
-                                Spacer()
-                                Text("\(filteredResults.count) títulos")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(.top, 4)
-
-                            if filteredResults.isEmpty {
-                                Text("No hay resultados para este filtro.")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 32)
-                            } else {
-                                LazyVGrid(
-                                    // Top-align cells so variable text height below
-                                    // posters doesn't vertically offset them.
-                                    columns: [GridItem(.adaptive(minimum: 120), spacing: 14, alignment: .top)],
-                                    spacing: 20
-                                ) {
-                                    ForEach(filteredResults) { item in
-                                        NavigationLink(value: item) {
-                                            MediaCardView(
-                                                item: item,
-                                                imageURL: imageURL(for: item),
-                                                // The grid column decides the width:
-                                                // a fixed card size would overflow
-                                                // the cell and overlap the next one.
-                                                flexibleWidth: true,
-                                                // Grid cells appear as the user
-                                                // scrolls: already in place.
-                                                revealWithRow: false
-                                            )
-                                        }
-                                        .buttonStyle(PressableCardStyle())
-                                    }
-                                }
-                                .padding(.horizontal, 4)
-                            }
-                        }
-
-                        #if os(iOS) || os(macOS)
-                        if selectedFilter == .all {
-                            if isSearchingCatalog {
-                                ProgressView("Buscando en el catálogo…")
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.top, 24)
-                            } else if !catalogResults.isEmpty {
-                                catalogSection
-                            }
-                        }
-                        #endif
-                    }
-
-                    if !hasSearched && query.isEmpty {
-                        VStack(spacing: 12) {
-                            Image(systemName: "sparkle.magnifyingglass")
-                                .font(.system(size: 48))
-                                .foregroundStyle(MareaTheme.Colors.accent.opacity(0.6))
-                            Text("Busca tu contenido favorito")
-                                .font(.headline)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 80)
-                    }
+                    contentStates
                 }
                 .padding(.horizontal, 24)
                 .padding(.top, 16)
@@ -213,6 +109,16 @@ struct SearchView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            // Native search field: focus/keyboard follow the system, so the
+            // tab never opens the keyboard by itself.
+            .searchable(text: $query, prompt: "Buscar películas, series…")
+            .searchScopes($scope) {
+                Text("Todo").tag(SearchScope.all)
+                Text("Biblioteca").tag(SearchScope.library)
+                if catalogConfigured {
+                    Text("Catálogo").tag(SearchScope.catalog)
+                }
+            }
             .navigationDestination(for: JellyfinMediaItem.self) { item in
                 DetailView(
                     item: item,
@@ -243,7 +149,150 @@ struct SearchView: View {
             }
             beginSearch(trimmed)
         }
+        .onChange(of: scope) { _, _ in
+            selectedFilter = .all
+        }
     }
+
+    // MARK: - Content states
+
+    @ViewBuilder
+    private var contentStates: some View {
+        if !hasSearched && query.isEmpty {
+            landing
+        } else if let searchError, hasSearched, results.isEmpty, catalogResults.isEmpty,
+                  !isSearching, !isSearchingCatalog {
+            // Connection failure is distinct from "no matches".
+            VStack(spacing: 12) {
+                Image(systemName: "wifi.exclamationmark")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                Text(searchError)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Button("Reintentar") { beginSearch(query) }
+                    .buttonStyle(.bordered)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 60)
+        } else if hasSearched, results.isEmpty, catalogResults.isEmpty,
+                  !isSearching, !isSearchingCatalog {
+            // Zero matches: say WHERE we looked instead of one generic state.
+            VStack(spacing: 12) {
+                Image(systemName: "magnifyingglass")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                Text(emptyResultsMessage)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 60)
+        } else {
+            resultsContent
+        }
+    }
+
+    private var emptyResultsMessage: String {
+        switch scope {
+        case .catalog:
+            return "Sin resultados en el catálogo para \"\(query)\""
+        case .library:
+            return "Sin resultados en tu biblioteca para \"\(query)\""
+        case .all:
+            return catalogConfigured
+                ? "Sin resultados en la biblioteca ni en el catálogo para \"\(query)\""
+                : "Sin resultados en tu biblioteca para \"\(query)\""
+        }
+    }
+
+    @ViewBuilder
+    private var resultsContent: some View {
+        if scope != .catalog, !results.isEmpty {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Tu biblioteca")
+                    .font(.headline)
+                Spacer()
+                Text("\(filteredResults.count) títulos")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.top, 4)
+
+            if filteredResults.isEmpty {
+                Text("No hay resultados para este filtro.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 32)
+            } else {
+                LazyVGrid(
+                    columns: [GridItem(.adaptive(minimum: 120), spacing: 14, alignment: .top)],
+                    spacing: 20
+                ) {
+                    ForEach(filteredResults) { item in
+                        NavigationLink(value: item) {
+                            MediaCardView(
+                                item: item,
+                                imageURL: imageURL(for: item),
+                                flexibleWidth: true,
+                                revealWithRow: false
+                            )
+                        }
+                        .buttonStyle(PressableCardStyle())
+                    }
+                }
+                .padding(.horizontal, 4)
+            }
+        }
+
+        #if os(iOS) || os(macOS)
+        if scope != .library, catalogConfigured {
+            if isSearchingCatalog {
+                ProgressView("Buscando en el catálogo…")
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 24)
+            } else if !catalogResults.isEmpty {
+                catalogSection
+            }
+        }
+        #endif
+    }
+
+    private var landing: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            if !recentQueries.isEmpty {
+                HStack {
+                    Text("Búsquedas recientes")
+                        .font(.headline)
+                    Spacer()
+                    Button("Borrar") { recentQueriesRaw = "" }
+                        .font(.subheadline)
+                }
+                FlowChips(items: recentQueries) { recent in
+                    query = recent
+                }
+            }
+
+            VStack(spacing: 12) {
+                Image(systemName: "sparkle.magnifyingglass")
+                    .font(.system(size: 48))
+                    .foregroundStyle(MareaTheme.Colors.accent.opacity(0.6))
+                Text("Busca tu contenido favorito")
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                Text(catalogConfigured
+                     ? "Busca en tu biblioteca y en el catálogo externo."
+                     : "Busca en tu biblioteca.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, recentQueries.isEmpty ? 80 : 32)
+        }
+    }
+
+    // MARK: - Filters
 
     private var filterBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -301,6 +350,8 @@ struct SearchView: View {
         .buttonStyle(.plain)
     }
 
+    // MARK: - Search
+
     private func beginSearch(_ queryValue: String) {
         searchTask?.cancel()
         let trimmed = queryValue.trimmingCharacters(in: .whitespaces)
@@ -313,44 +364,48 @@ struct SearchView: View {
         isSearchingCatalog = false
         discovery?.clearCatalogResults()
         searchTask = Task {
-                try? await Task.sleep(for: .milliseconds(300))
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            hasSearched = true
+            do {
+                let found = try await libraryClient.searchItems(
+                    userId: userId,
+                    serverURL: serverURL,
+                    token: token,
+                    query: trimmed,
+                    includeTypes: "Movie,Series",
+                    limit: 40
+                )
                 guard !Task.isCancelled else { return }
-                hasSearched = true
-                do {
-                    let found = try await libraryClient.searchItems(
-                        userId: userId,
-                        serverURL: serverURL,
-                        token: token,
-                        query: trimmed,
-                        includeTypes: "Movie,Series",
-                        limit: 40
-                    )
-                    guard !Task.isCancelled else { return }
-                    // No global animation: a `withAnimation` around the whole
-                    // array re-animates every cell of the grid on each key
-                    // stroke. The cards carry their own entrance instead.
-                    results = found
-                    searchError = nil
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    results = []
-                    searchError = "No se pudo completar la búsqueda. Comprueba la conexión e inténtalo de nuevo."
-                }
-                isSearching = false
+                results = found
+                searchError = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                results = []
+                searchError = "No se pudo completar la búsqueda. Comprueba la conexión e inténtalo de nuevo."
+            }
+            isSearching = false
 
-                // External catalog half: only when discovery is configured,
-                // and never blocking the library results above.
-                #if os(iOS) || os(macOS)
-                guard !Task.isCancelled, let discovery, discovery.hasMetadataProvider else { return }
-                isSearchingCatalog = true
-                let found = await discovery.searchCatalog(query: trimmed)
-                // A cancelled older query must not hide the loading state for
-                // a newer catalog request that has already started.
-                guard !Task.isCancelled else { return }
-                catalogResults = found
-                isSearchingCatalog = false
-                #endif
+            #if os(iOS) || os(macOS)
+            guard !Task.isCancelled, let discovery, discovery.hasMetadataProvider else {
+                recordRecentQuery(trimmed)
+                return
+            }
+            isSearchingCatalog = true
+            let found = await discovery.searchCatalog(query: trimmed)
+            guard !Task.isCancelled else { return }
+            catalogResults = found
+            isSearchingCatalog = false
+            #endif
+            recordRecentQuery(trimmed)
         }
+    }
+
+    /// Keep the last 8 distinct queries, newest first.
+    private func recordRecentQuery(_ value: String) {
+        var recents = recentQueries.filter { $0.caseInsensitiveCompare(value) != .orderedSame }
+        recents.insert(value, at: 0)
+        recentQueriesRaw = recents.prefix(8).joined(separator: "\n")
     }
 
     #if os(iOS) || os(macOS)
@@ -373,8 +428,6 @@ struct SearchView: View {
                             state: discovery?.coordinator.entries.first {
                                 (item.tmdbId != nil && $0.tmdbId == item.tmdbId) || $0.title == item.title
                             }?.state,
-                            // Grid cells appear as the user scrolls: they
-                            // show up already in place.
                             revealWithRow: false
                         )
                     }
@@ -388,5 +441,31 @@ struct SearchView: View {
 
     private func imageURL(for item: JellyfinMediaItem) -> URL? {
         item.artworkURL(serverURL: serverURL)
+    }
+}
+
+/// Wrapping row of tappable chips (recent searches).
+private struct FlowChips: View {
+    let items: [String]
+    let onTap: (String) -> Void
+
+    var body: some View {
+        WrapLayout(spacing: MareaTheme.Spacing.sm) {
+            ForEach(items, id: \.self) { item in
+                Button { onTap(item) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "clock.arrow.circlepath")
+                            .font(.caption2)
+                        Text(item)
+                            .lineLimit(1)
+                    }
+                    .font(.subheadline)
+                    .padding(.horizontal, MareaTheme.Spacing.md)
+                    .padding(.vertical, MareaTheme.Spacing.xs + 2)
+                    .background(MareaTheme.Colors.glass, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 }

@@ -438,12 +438,8 @@ public struct ThisFrameRootView: View {
 
                 // Lists removed from tab bar — reachable from Profile.
 
-                Tab("Ajustes", systemImage: "gearshape.fill", value: MareaTab.profile) {
-                    NavigationStack {
-                        SettingsView()
-                    }
-                    .environment(discoveryModel)
-                }
+                // Cuenta is deliberately NOT a persistent tab: the avatar
+                // (HomeActionPill) opens it, per the UX plan.
             }
             .tint(MareaTheme.Colors.accent)
             .tabBarMinimizeBehavior(.onScrollDown)
@@ -475,13 +471,6 @@ public struct ThisFrameRootView: View {
                     ListsView(serverURL: server.baseURL, token: token, userId: userId)
                         .toolbar(.hidden, for: .tabBar)
                         .tag(MareaTab.listas)
-
-                    NavigationStack {
-                        SettingsView()
-                    }
-                    .environment(discoveryModel)
-                    .toolbar(.hidden, for: .tabBar)
-                    .tag(MareaTab.profile)
                 }
                 .tint(MareaTheme.Colors.accent)
 
@@ -518,12 +507,7 @@ public struct ThisFrameRootView: View {
                 .tabItem { Label("Buscar", systemImage: "magnifyingglass") }
                 .tag(MareaTab.search)
 
-            NavigationStack {
-                SettingsView()
-            }
-            .environment(discoveryModel)
-            .tabItem { Label("Ajustes", systemImage: "gearshape.fill") }
-            .tag(MareaTab.profile)
+            // Cuenta lives behind the Home avatar, not in the top tab bar.
         }
         .tint(MareaTheme.Colors.accent)
     }

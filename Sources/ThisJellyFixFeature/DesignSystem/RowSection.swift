@@ -20,6 +20,10 @@ struct RowSection: View {
     var onSeeAll: (() -> Void)? = nil
     /// Caption under the title (recommendation reason) — nil hides it.
     var subtitle: String? = nil
+    /// Entrance motion runs only on the first visit; when the library is
+    /// already loaded (returning from detail/player) rows appear in place
+    /// instead of re-animating on every appearance.
+    var animatesEntrance: Bool = true
 
     @State private var appeared = false
 
@@ -56,6 +60,11 @@ struct RowSection: View {
         .opacity(appeared ? 1 : 0)
         .offset(y: appeared ? 0 : 20)
         .onAppear {
+            guard !appeared else { return }
+            guard animatesEntrance else {
+                appeared = true
+                return
+            }
             withAnimation(.spring(response: 0.5, dampingFraction: 0.85).delay(0.05)) {
                 appeared = true
             }

@@ -16,7 +16,8 @@ struct FloatingTabBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Favorites lives inside Home rows; the pill mirrors the native tabs.
-    private var tabs: [MareaTab] { [.home, .search, .listas, .profile] }
+    /// Cuenta is reached from the avatar, not a persistent tab.
+    private var tabs: [MareaTab] { [.home, .search, .listas] }
 
     var body: some View {
         HStack(spacing: MareaTheme.Spacing.lg) {
@@ -55,7 +56,7 @@ struct FloatingTabBar: View {
             Capsule()
                 .strokeBorder(MareaTheme.Colors.borderGlow, lineWidth: 0.5)
         )
-        .shadow(color: .black.opacity(0.4), radius: 12, y: 4)
+        .shadow(color: .black.opacity(0.25), radius: 8, y: 3)
         .padding(.horizontal, MareaTheme.Spacing.xl)
         .animation(
             MareaMotion.resolve(MareaMotion.standard, reduceMotion: reduceMotion),
