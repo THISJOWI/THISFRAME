@@ -458,9 +458,27 @@ struct DetailView: View {
                         .foregroundStyle(.white.opacity(0.82))
                         .lineLimit(2)
 
-                    HStack(spacing: MareaTheme.Spacing.sm) {
-                        heroPrimaryButton(detail: detail)
-                        heroFavoriteButton
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: MareaTheme.Spacing.sm) {
+                            heroPrimaryButton(detail: detail)
+                            YouTubeTrailerButton(
+                                title: detail.name,
+                                tmdbId: detail.tmdbId,
+                                kind: detail.type == "Series" ? .series : .movie
+                            )
+                            heroFavoriteButton
+                        }
+                        VStack(alignment: .leading, spacing: MareaTheme.Spacing.sm) {
+                            HStack(spacing: MareaTheme.Spacing.sm) {
+                                heroPrimaryButton(detail: detail)
+                                heroFavoriteButton
+                            }
+                            YouTubeTrailerButton(
+                                title: detail.name,
+                                tmdbId: detail.tmdbId,
+                                kind: detail.type == "Series" ? .series : .movie
+                            )
+                        }
                     }
                     .padding(.top, 2)
                 }

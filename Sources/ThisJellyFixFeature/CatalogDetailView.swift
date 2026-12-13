@@ -161,7 +161,13 @@ struct CatalogDetailView: View {
 
     @ViewBuilder
     private var heroActions: some View {
-        HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 12) {
+            YouTubeTrailerButton(
+                title: item.title,
+                tmdbId: item.tmdbId,
+                kind: item.kind
+            )
+            HStack(spacing: 12) {
             if item.isInLibrary {
                 heroBadge("En tu biblioteca", icon: "checkmark.seal.fill")
             } else if !(discovery?.hasDownloadService ?? false) {
@@ -186,6 +192,7 @@ struct CatalogDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isSubmitting)
+            }
             }
         }
     }

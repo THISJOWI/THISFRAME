@@ -14,6 +14,19 @@ public protocol MetadataProvider: Sendable {
     func search(query: String) async throws -> [CatalogItem]
 }
 
+/// A YouTube trailer (or teaser) returned by TMDB's videos endpoint.
+public struct TMDBTrailer: Sendable, Equatable, Identifiable {
+    public let key: String
+    public let name: String
+    public let type: String
+    public let isOfficial: Bool
+
+    public var id: String { key }
+    public var youtubeURL: URL? {
+        URL(string: "https://www.youtube.com/watch?v=\(key)")
+    }
+}
+
 // MARK: - Errors
 
 public enum MetadataProviderError: LocalizedError, Equatable {
@@ -79,6 +92,20 @@ public struct TMDBMetadataProvider: MetadataProvider {
         }
     }
 
+    /// Fetch official YouTube trailers first, with teasers as a fallback.
+    public func trailers(tmdbId: String, kind: CatalogItem.Kind) async throws -> [TMDBTrailer] {
+        let media = kind == .movie ? "movie" : "tv"
+        let response: TMDBVideosResponse = try await get("/3/\(media)/\(tmdbId)/videos")
+        return response.results
+            .filter { $0.site.caseInsensitiveCompare("YouTube") == .orderedSame && !$0.key.isEmpty }
+            .map { TMDBTrailer(key: $0.key, name: $0.name, type: $0.type, isOfficial: $0.official) }
+            .sorted { lhs, rhs in
+                let leftRank = (lhs.isOfficial ? 2 : 0) + (lhs.type == "Trailer" ? 1 : 0)
+                let rightRank = (rhs.isOfficial ? 2 : 0) + (rhs.type == "Trailer" ? 1 : 0)
+                return leftRank > rightRank
+            }
+    }
+
     // MARK: - HTTP
 
     private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
@@ -110,6 +137,18 @@ public struct TMDBMetadataProvider: MetadataProvider {
 
 private struct PagedResults: Decodable {
     let results: [TMDBEntry]
+}
+
+private struct TMDBVideosResponse: Decodable {
+    let results: [TMDBVideoEntry]
+}
+
+private struct TMDBVideoEntry: Decodable {
+    let key: String
+    let name: String
+    let site: String
+    let type: String
+    let official: Bool
 }
 
 private struct TMDBEntry: Decodable {

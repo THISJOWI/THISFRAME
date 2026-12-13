@@ -516,39 +516,7 @@ struct PlayerView: View {
             .overlay { episodeSwapCover }
 
             // Tap catcher — below controls, above video
-            .overlay {
-                GeometryReader { geometry in
-                    Color.clear
-                        .contentShape(Rectangle())
-                        .gesture(
-                            SpatialTapGesture(count: 2)
-                                .exclusively(before: SpatialTapGesture(count: 1))
-                                .onEnded { result in
-                                    switch result {
-                                    case .first(let value):
-                                        let delta = value.location.x < geometry.size.width / 2 ? -15.0 : 15.0
-                                        Task { await viewModel.seekRelative(delta) }
-                                        withAnimation(MareaMotion.standard) {
-                                            seekIndicator = SeekIndicator(text: delta > 0 ? "+15s" : "-15s")
-                                        }
-                                        Task {
-                                            try? await Task.sleep(for: .seconds(0.8))
-                                            withAnimation(MareaMotion.fade) { seekIndicator = nil }
-                                        }
-                                    case .second:
-                                        withAnimation(.easeInOut(duration: 0.2)) {
-                                            viewModel.showControls.toggle()
-                                        }
-                                        if viewModel.showControls { resetControlsTimer() }
-                                        else { controlsTimer?.invalidate() }
-                                    }
-                                }
-                        )
-                }
-                    // The top and bottom bars stay visually clean; the
-                    // existing playback options remain reachable here.
-                    .contextMenu { playbackOptionsMenu }
-            }
+            .overlay { playerTapCatcher }
 
             // External sidecar subtitles use the SRT fallback renderer.
             // Embedded tracks are drawn by AVPlayer and never enter this overlay.
@@ -754,10 +722,12 @@ struct PlayerView: View {
             }
             #endif
 
+            #if !os(tvOS)
             .onKeyPress(.escape) {
                 dismissPlayer()
                 return .handled
             }
+            #endif
             #if os(macOS)
             // PX-05: desktop playback shortcuts. Space toggles, arrows scrub.
             .onKeyPress(.space) {
@@ -791,35 +761,7 @@ struct PlayerView: View {
                     .onEnded { value in handleMagnifyEnded(value) }
             )
             #endif
-        .onAppear {
-            #if os(iOS)
-            // Force landscape orientation for playback
-            forceLandscape()
-            // Closing PiP (X) while floating dismisses this fullscreen UI.
-            viewModel.onPiPClosed = { dismissPlayer() }
-            viewModel.playbackTitle = title
-            // Restore/close observers for THIS mount — detached on disappear.
-            viewModel.attachPipHandlers()
-            Self.presentedCount += 1
-            if isRestoring {
-                // Adopted the floating VM: its engine already plays and its
-                // reporting is configured — release the session so the root
-                // stops hosting the layer (this bridge takes it over).
-                PipCoordinator.shared.releaseFloating()
-            }
-            #endif
-            PlayerTeardown.reset()
-            configureEpisode()
-            // Start the track/report timer FIRST — before any async work — so a
-            // slow stream prepare can never leave us without polls.
-            viewModel.startUpdating()
-            // Restored sessions are already playing at their position: a second
-            // prepareStream would tear down the item the PiP window just closed.
-            if !isRestoring {
-                startPlayback()
-            }
-            resetControlsTimer()
-        }
+        .onAppear(perform: handlePlayerAppear)
         .onChange(of: streamURL) { _, newURL in
             // Episode swap: stay mounted and hand the engine the new stream — the
             // player never drops back out to the episode list.
@@ -862,35 +804,7 @@ struct PlayerView: View {
             // The credits list can resolve AFTER mount — keep the overlay wired.
             wireNextEpisode()
         }
-        .onDisappear {
-            #if os(iOS)
-            // Restore auto-rotation when leaving player
-            restoreOrientation()
-            // This mount's PiP observers are dead weight now — the root view
-            // keeps its own permanent pair for restore/close.
-            viewModel.detachPipHandlers()
-            Self.presentedCount = max(0, Self.presentedCount - 1)
-            #endif
-            // Drop any playback work still in flight BEFORE stopping: a task
-            // resuming after teardown would call play()/seek() on a dead engine.
-            playbackTask?.cancel()
-            playbackTask = nil
-            episodeSwapTask?.cancel()
-            episodeSwapTask = nil
-            controlsTimer?.invalidate()
-            viewModel.stopUpdating()
-            if allowStop {
-                // Leaving the player must NOT cut playback: handleViewExit
-                // hands the running item to the floating PiP window when
-                // possible and only stops the engine when nothing can carry it.
-                // Read the teardown reason AT disappearance time: a plain Bool
-                // parameter would carry the value of the last render, which
-                // pre-dates a failure written in the same update (SwiftUI
-                // coalesces them) — that is how a failed swap still handed
-                // playback off to PiP over the error screen.
-                viewModel.handleViewExit(handoffAllowed: !PlayerTeardown.consumeErrorFlag())
-            }
-        }
+        .onDisappear(perform: handlePlayerDisappear)
         .onChange(of: viewModel.isPlaying) { _, playing in
             // Show controls when playback pauses/stops unexpectedly (buffering, error)
             if wasPlaying && !playing {
@@ -960,6 +874,89 @@ struct PlayerView: View {
     }
 
     // MARK: - Fit / fill gestures
+
+    private func handlePlayerDisappear() {
+        #if os(iOS)
+        restoreOrientation()
+        viewModel.detachPipHandlers()
+        Self.presentedCount = max(0, Self.presentedCount - 1)
+        #endif
+        playbackTask?.cancel()
+        playbackTask = nil
+        episodeSwapTask?.cancel()
+        episodeSwapTask = nil
+        controlsTimer?.invalidate()
+        viewModel.stopUpdating()
+        if allowStop {
+            viewModel.handleViewExit(handoffAllowed: !PlayerTeardown.consumeErrorFlag())
+        }
+    }
+
+    private func handlePlayerAppear() {
+        #if os(iOS)
+        forceLandscape()
+        viewModel.onPiPClosed = { dismissPlayer() }
+        viewModel.playbackTitle = title
+        viewModel.attachPipHandlers()
+        Self.presentedCount += 1
+        if isRestoring {
+            PipCoordinator.shared.releaseFloating()
+        }
+        #endif
+        PlayerTeardown.reset()
+        configureEpisode()
+        viewModel.startUpdating()
+        if !isRestoring { startPlayback() }
+        resetControlsTimer()
+    }
+
+    @ViewBuilder
+    private var playerTapCatcher: some View {
+        #if os(tvOS)
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture { togglePlayerControls() }
+            .contextMenu { playbackOptionsMenu }
+        #else
+        GeometryReader { geometry in
+            Color.clear
+                .contentShape(Rectangle())
+                .gesture(playerTapGesture(width: geometry.size.width))
+                .contextMenu { playbackOptionsMenu }
+        }
+        #endif
+    }
+
+    #if !os(tvOS)
+    private func playerTapGesture(width: CGFloat) -> some Gesture {
+        SpatialTapGesture(count: 2)
+            .exclusively(before: SpatialTapGesture(count: 1))
+            .onEnded { result in
+                switch result {
+                case .first(let value):
+                    let delta = value.location.x < width / 2 ? -15.0 : 15.0
+                    Task { await viewModel.seekRelative(delta) }
+                    withAnimation(MareaMotion.standard) {
+                        seekIndicator = SeekIndicator(text: delta > 0 ? "+15s" : "-15s")
+                    }
+                    Task {
+                        try? await Task.sleep(for: .seconds(0.8))
+                        withAnimation(MareaMotion.fade) { seekIndicator = nil }
+                    }
+                case .second:
+                    togglePlayerControls()
+                }
+            }
+    }
+    #endif
+
+    private func togglePlayerControls() {
+        withAnimation(.easeInOut(duration: 0.2)) {
+            viewModel.showControls.toggle()
+        }
+        if viewModel.showControls { resetControlsTimer() }
+        else { controlsTimer?.invalidate() }
+    }
 
     #if !os(tvOS)
     /// Pinch out → fill the whole screen (crop overflow).

@@ -321,13 +321,15 @@ struct HomeView: View {
                     }
 
                     #if os(iOS) || os(macOS)
-                    categoryChips
                     if libraryModel.rows.isEmpty {
                         trendingShelf
+                        categoryChips
                     }
                     #endif
 
-                    ForEach(Array(libraryModel.rows.enumerated()), id: \.element.id) { index, row in
+                    let homeRows = libraryModel.rows.filter { $0.title == "Estás viendo" }
+                        + libraryModel.rows.filter { $0.title != "Estás viendo" }
+                    ForEach(Array(homeRows.enumerated()), id: \.element.id) { index, row in
                         RowSection(
                             title: displayTitle(for: row.title),
                             items: row.items,
@@ -353,6 +355,10 @@ struct HomeView: View {
                         // after the continue-watching shelf.
                         #if os(iOS) || os(macOS)
                         if index == 0 {
+                            // Apple TV-style hierarchy: resume the current
+                            // watchlist directly under the featured artwork,
+                            // then browse categories and recommendations.
+                            categoryChips
                             if !picks.isEmpty {
                                 recommendationsRow(picks, resumeIds: resumeIds)
                             }

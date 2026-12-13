@@ -232,13 +232,23 @@ private struct FeaturedHeroCard: View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: MareaTheme.Spacing.sm) {
                 primaryActionButton
+                trailerButton
                 moreInfoButton
             }
             VStack(alignment: .leading, spacing: MareaTheme.Spacing.sm) {
                 primaryActionButton
+                trailerButton
                 moreInfoButton
             }
         }
+    }
+
+    private var trailerButton: some View {
+        YouTubeTrailerButton(
+            title: series.name,
+            tmdbId: series.tmdbId,
+            kind: .series
+        )
     }
 
     private var primaryActionButton: some View {
