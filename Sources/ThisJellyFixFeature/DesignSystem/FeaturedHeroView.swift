@@ -28,6 +28,8 @@ struct FeaturedHeroView<Header: View>: View {
     @ViewBuilder let header: () -> Header
 
     @State private var selectedID: JellyfinMediaItem.ID?
+    /// Auto-rotation pauses for people who asked the system to reduce motion.
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         if !items.isEmpty {
@@ -85,6 +87,26 @@ struct FeaturedHeroView<Header: View>: View {
             .ignoresSafeArea(.container, edges: .top)
             .onAppear {
                 if selectedID == nil { selectedID = items.first?.id }
+            }
+            // Automatic rotation: the hero advances on its own so the top of
+            // Home is alive without a gesture. Any manual swipe simply moves
+            // the selection; the next tick continues from there.
+            .task(id: items.map(\.id)) {
+                guard items.count > 1, !reduceMotion else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(7))
+                    guard !Task.isCancelled else { break }
+                    guard let current = selectedID,
+                          let index = items.firstIndex(where: { $0.id == current })
+                    else {
+                        selectedID = items.first?.id
+                        continue
+                    }
+                    let next = items[(index + 1) % items.count].id
+                    withAnimation(.easeInOut(duration: 0.45)) {
+                        selectedID = next
+                    }
+                }
             }
         }
     }

@@ -399,20 +399,37 @@ struct SearchView: View {
         async let resumeFetch = try? libraryClient.fetchResumeItems(
             userId: userId, serverURL: serverURL, token: token, limit: 12
         )
-        async let recentFetch = try? libraryClient.fetchItems(
+        async let playedFetch = try? libraryClient.fetchItems(
             userId: userId, serverURL: serverURL, token: token,
             parentId: nil, includeTypes: "Movie,Series",
             limit: 100, orderBy: "DatePlayed", filters: nil
         )
+        async let addedFetch = try? libraryClient.fetchItems(
+            userId: userId, serverURL: serverURL, token: token,
+            parentId: nil, includeTypes: "Movie,Series",
+            limit: 100, orderBy: "DateCreated", filters: nil
+        )
+        // Favorites are the strongest taste signal the recommender gets.
+        async let favoriteFetch = try? libraryClient.fetchItems(
+            userId: userId, serverURL: serverURL, token: token,
+            parentId: nil, includeTypes: "Movie,Series",
+            limit: 100, orderBy: "SortName", filters: "IsFavorite"
+        )
         let resume = (await resumeFetch) ?? []
-        let recent = (await recentFetch) ?? []
+        let played = (await playedFetch) ?? []
+        let added = (await addedFetch) ?? []
+        let favorites = (await favoriteFetch) ?? []
         landingResume = resume
 
-        let pool = recent + resume
+        // One deduped pool; the recommender weighs watched, in-progress and
+        // favorite signals instead of guessing from a single shelf.
+        var seen = Set<String>()
+        let pool = (favorites + resume + played + added).filter { seen.insert($0.id).inserted }
         landingLocal = LibraryRecommender.recommend(from: pool, limit: 12).map(\.item)
 
+        let recommendedIds = Set(landingLocal.map(\.id) + resume.map(\.id))
         var byGenre: [String: [JellyfinMediaItem]] = [:]
-        for item in pool {
+        for item in pool where !recommendedIds.contains(item.id) {
             guard let genre = item.genres?.first else { continue }
             byGenre[genre, default: []].append(item)
         }

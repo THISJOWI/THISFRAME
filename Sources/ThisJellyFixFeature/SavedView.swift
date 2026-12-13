@@ -24,7 +24,8 @@ struct SavedView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .padding(MareaTheme.Spacing.md)
+                .padding(.horizontal, 20)
+                .padding(.vertical, MareaTheme.Spacing.md)
 
                 switch segment {
                 case .favorites:
@@ -35,6 +36,7 @@ struct SavedView: View {
                             userId: userId,
                             embedded: true
                         )
+                        .padding(.horizontal, 20)
                     }
                 case .lists:
                     // Only one segment is mounted at a time, so the two

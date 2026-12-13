@@ -1757,68 +1757,66 @@ private struct PlaybackSettingsSheet: View {
         NavigationStack {
             List {
                 Section("Reproducción") {
-                    Button {
-                        viewModel.showQualityPicker = true
-                    } label: {
-                        HStack {
-                            Label("Calidad", systemImage: "4k.tv")
-                            Spacer()
-                            Text(viewModel.selectedQuality.label)
-                                .foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right")
-                                .font(.caption.bold())
-                                .foregroundStyle(.tertiary)
+                    Menu {
+                        ForEach(StreamQuality.allCases) { quality in
+                            Button {
+                                Task { await viewModel.switchQuality(quality) }
+                            } label: {
+                                if quality == viewModel.selectedQuality {
+                                    Label(quality.label, systemImage: "checkmark")
+                                } else {
+                                    Text(quality.label)
+                                }
+                            }
                         }
+                    } label: {
+                        panelRow("Calidad", icon: "4k.tv", value: viewModel.selectedQuality.label)
                     }
-                    .buttonStyle(.plain)
 
-                    Button {
-                        viewModel.showSpeedPicker = true
-                    } label: {
-                        HStack {
-                            Label("Velocidad", systemImage: "gauge")
-                            Spacer()
-                            Text(speedLabel)
-                                .foregroundStyle(.secondary)
-                            Image(systemName: "chevron.right")
-                                .font(.caption.bold())
-                                .foregroundStyle(.tertiary)
+                    Menu {
+                        ForEach(speeds, id: \.rate) { speed in
+                            Button {
+                                Task { await viewModel.setPlaybackRate(speed.rate) }
+                            } label: {
+                                if speed.rate == viewModel.playbackRate {
+                                    Label(speed.label, systemImage: "checkmark")
+                                } else {
+                                    Text(speed.label)
+                                }
+                            }
                         }
+                    } label: {
+                        panelRow("Velocidad", icon: "gauge", value: speedLabel)
                     }
-                    .buttonStyle(.plain)
                 }
 
                 Section("Audio y Subtítulos") {
-                    Button {
-                        viewModel.showAudioPicker = true
-                    } label: {
-                        HStack {
-                            Label("Audio", systemImage: "speaker.wave.2")
-                            Spacer()
-                            Text(currentAudioLabel)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                            Image(systemName: "chevron.right")
-                                .font(.caption.bold())
-                                .foregroundStyle(.tertiary)
+                    Menu {
+                        ForEach(viewModel.availableAudioTracks) { track in
+                            Button {
+                                Task { await viewModel.selectAudioTrack(track) }
+                            } label: {
+                                if track.id == viewModel.selectedAudioTrackIndex {
+                                    Label(track.name, systemImage: "checkmark")
+                                } else {
+                                    Text(track.name)
+                                }
+                            }
                         }
+                    } label: {
+                        panelRow("Audio", icon: "speaker.wave.2", value: currentAudioLabel)
                     }
-                    .buttonStyle(.plain)
                     .disabled(viewModel.availableAudioTracks.isEmpty)
 
                     Button {
                         viewModel.showSubtitlePicker = true
                     } label: {
-                        HStack {
-                            Label("Subtítulos", systemImage: "text.bubble")
-                            Spacer()
-                            Text(currentSubtitleLabel)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                            Image(systemName: "chevron.right")
-                                .font(.caption.bold())
-                                .foregroundStyle(.tertiary)
-                        }
+                        panelRow(
+                            "Subtítulos",
+                            icon: "text.bubble",
+                            value: currentSubtitleLabel,
+                            chevron: true
+                        )
                     }
                     .buttonStyle(.plain)
                     .disabled(
@@ -1878,6 +1876,37 @@ private struct PlaybackSettingsSheet: View {
         #if os(macOS)
         .frame(minWidth: 380, idealHeight: 460)
         #endif
+    }
+
+    private let speeds: [(label: String, rate: Float)] = [
+        ("0.5x", 0.5),
+        ("0.75x", 0.75),
+        ("Normal", 1.0),
+        ("1.25x", 1.25),
+        ("1.5x", 1.5),
+        ("2x", 2.0),
+    ]
+
+    /// Row used by the native menus above: title, current value, optional
+    /// disclosure. No custom chrome beyond the system List styling.
+    private func panelRow(
+        _ title: String,
+        icon: String,
+        value: String,
+        chevron: Bool = false
+    ) -> some View {
+        HStack {
+            Label(title, systemImage: icon)
+            Spacer()
+            Text(value)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.caption.bold())
+                    .foregroundStyle(.tertiary)
+            }
+        }
     }
 
     private var speedLabel: String {

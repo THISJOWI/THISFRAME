@@ -460,7 +460,7 @@ public struct ThisFrameRootView: View {
                     )
                 }
 
-                Tab("Buscar", systemImage: "magnifyingglass", value: MareaTab.search) {
+                Tab("Buscar", systemImage: "magnifyingglass", value: MareaTab.search, role: .search) {
                     SearchView(serverURL: server.baseURL, token: token, userId: userId)
                 }
 

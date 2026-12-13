@@ -134,15 +134,13 @@ struct HomeView: View {
 
                 List {
                     Section("Navegación") {
-                        ForEach(MareaTab.allCases.filter { $0 != .profile }, id: \.self) { tab in
-                            Button {
-                                selectedTab = tab
-                            } label: {
-                                Label(tab.label, systemImage: tab.icon)
-                                    .foregroundStyle(selectedTab == tab ? MareaTheme.Colors.accentText : .primary)
-                            }
-                            .buttonStyle(.plain)
+                        ForEach(MareaTab.allCases.filter { $0 != .profile && $0 != .search }, id: \.self) { tab in
+                            sidebarRow(tab)
                         }
+                    }
+                    // Search is its own entry, separated from browsing areas.
+                    Section("Buscar") {
+                        sidebarRow(.search)
                     }
                 }
             }
@@ -174,9 +172,18 @@ struct HomeView: View {
         }
     }
 
+    private func sidebarRow(_ tab: MareaTab) -> some View {
+        Button {
+            selectedTab = tab
+        } label: {
+            Label(tab.label, systemImage: tab.icon)
+                .foregroundStyle(selectedTab == tab ? MareaTheme.Colors.accentText : .primary)
+        }
+        .buttonStyle(.plain)
+    }
+
     @ViewBuilder
-    private func macTabContent(_ tab: MareaTab) -> some View {
-        switch tab {
+    private func macTabContent(_ tab: MareaTab) -> some View {        switch tab {
         case .home:
             // Programmatic path so the mac handoff can push DetailView too —
             // the consumer lives on sidebarLayout (mac used to drop
@@ -373,7 +380,30 @@ struct HomeView: View {
                 #endif
             }
         }
-        .background(MareaTheme.Colors.background)
+        // The backdrop sits behind the scroll view so over-scrolling upward
+        // reveals the hero's own artwork instead of a black band. It fades
+        // into the app background before the content rows start.
+        .background {
+            ZStack(alignment: .top) {
+                MareaTheme.Colors.background
+                if let first = heroSeries.first, let url = heroBackdropURL(first) {
+                    MareaImageView(url: url, placeholder: "", width: 0, height: 0)
+                        .frame(height: 460)
+                        .overlay(
+                            LinearGradient(
+                                stops: [
+                                    .init(color: .clear, location: 0.55),
+                                    .init(color: MareaTheme.Colors.background, location: 1),
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .ignoresSafeArea(edges: .top)
+                        .allowsHitTesting(false)
+                }
+            }
+        }
         // The pull gesture is gone on purpose: freshness is automatic on
         // appear and the header button is the explicit fallback.
         .onAppear {
@@ -600,5 +630,27 @@ struct HomeView: View {
             try? await Task.sleep(for: .seconds(2))
             await libraryModel.refreshResume(force: true)
         }
+    }
+
+    /// Backdrop used behind the scroll view for the over-scroll area.
+    private func heroBackdropURL(_ item: FeaturedSeries) -> URL? {
+        if let url = JellyfinArtwork.url(
+            for: item.series,
+            serverURL: serverURL,
+            shape: .landscape,
+            targetWidth: 900
+        ) {
+            return url
+        }
+        if let episode = item.resumeEpisode,
+           let url = JellyfinArtwork.url(
+               for: episode,
+               serverURL: serverURL,
+               shape: .landscape,
+               targetWidth: 900
+           ) {
+            return url
+        }
+        return item.series.artworkURL(serverURL: serverURL, shape: .poster)
     }
 }

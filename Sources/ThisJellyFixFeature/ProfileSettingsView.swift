@@ -120,7 +120,6 @@ struct ProfileSettingsView: View {
                 }
             }
             .task { await loadProfile() }
-            .refreshable { await loadProfile() }
             .sheet(isPresented: $showingEditName) {
                 EditProfileNameView(
                     currentName: displayName,
