@@ -84,7 +84,11 @@ struct FeaturedHeroView<Header: View>: View {
                 }
             }
             .frame(height: heroHeight)
-            .ignoresSafeArea(.container, edges: .top)
+            // The parent home scroll view already extends under the iOS
+            // status bar. Letting this nested hero ignore the safe area too
+            // expands its artwork beyond its own bounds during vertical
+            // scrolling, exposing the image's edge/backside.
+            .clipped()
             .onAppear {
                 if selectedID == nil { selectedID = items.first?.id }
             }
