@@ -111,40 +111,43 @@ struct HomeView: View {
     #if os(macOS)
     @State private var selectedTab: MareaTab = .home
 
+    private var sidebarSelection: Binding<MareaTab?> {
+        Binding(
+            get: { selectedTab },
+            set: { if let newValue = $0 { selectedTab = newValue } }
+        )
+    }
+
     private var sidebarLayout: some View {
         // macOS: the player is a ZStack sibling inside the DETAIL column, so it
         // can never paint over the sidebar. While it's up the sidebar collapses
         // to .detailOnly (restored on dismiss) — SplitViewState explains why.
         @Bindable var split = SplitViewState.shared
         return NavigationSplitView(columnVisibility: $split.visibility) {
-            VStack(spacing: 0) {
-                // Logo header
-                HStack {
-                    Image("HomeLogo")
-                        .resizable()
-                        .aspectRatio(contentMode: .fit)
-                        .frame(width: 24, height: 24)
-                        .clipShape(RoundedRectangle(cornerRadius: 5))
-                    Text("Inicio")
-                        .font(.headline)
-                    Spacer()
+            List(selection: sidebarSelection) {
+                Section("Biblioteca") {
+                    ForEach([MareaTab.home, .explore, .saved], id: \.self) { tab in
+                        Label(tab.label, systemImage: tab.icon)
+                            .tag(tab)
+                    }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
 
-                List {
-                    Section("Navegación") {
-                        ForEach(MareaTab.allCases.filter { $0 != .profile && $0 != .search }, id: \.self) { tab in
-                            sidebarRow(tab)
-                        }
-                    }
-                    // Search is its own entry, separated from browsing areas.
-                    Section("Buscar") {
-                        sidebarRow(.search)
-                    }
+                Section("Buscar") {
+                    Label(MareaTab.search.label, systemImage: MareaTab.search.icon)
+                        .tag(MareaTab.search)
+                }
+
+                Section("Cuenta") {
+                    Label(MareaTab.profile.label, systemImage: MareaTab.profile.icon)
+                        .tag(MareaTab.profile)
                 }
             }
-            .frame(minWidth: 200)
+            .listStyle(.sidebar)
+            // Preserve the native selection shape while bringing its tint in
+            // line with the Crimson Frame accent.
+            .tint(MareaTheme.Colors.crimsonFrame)
+            .navigationTitle("THISFRAME")
+            .navigationSplitViewColumnWidth(min: 190, ideal: 230, max: 280)
         } detail: {
             macTabContent(selectedTab)
                 .id(selectedTab)
@@ -172,18 +175,9 @@ struct HomeView: View {
         }
     }
 
-    private func sidebarRow(_ tab: MareaTab) -> some View {
-        Button {
-            selectedTab = tab
-        } label: {
-            Label(tab.label, systemImage: tab.icon)
-                .foregroundStyle(selectedTab == tab ? MareaTheme.Colors.accentText : .primary)
-        }
-        .buttonStyle(.plain)
-    }
-
     @ViewBuilder
-    private func macTabContent(_ tab: MareaTab) -> some View {        switch tab {
+    private func macTabContent(_ tab: MareaTab) -> some View {
+        switch tab {
         case .home:
             // Programmatic path so the mac handoff can push DetailView too —
             // the consumer lives on sidebarLayout (mac used to drop
@@ -440,6 +434,7 @@ struct HomeView: View {
     /// placement moved, so nothing here is decorative.
     private func heroHeader(onArtwork: Bool) -> some View {
         HStack(spacing: 11) {
+            #if !os(macOS)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
                     Text("This")
@@ -453,6 +448,7 @@ struct HomeView: View {
                     .font(.caption)
                     .foregroundStyle(onArtwork ? Color.white.opacity(0.68) : Color.secondary)
             }
+            #endif
 
             Spacer()
 

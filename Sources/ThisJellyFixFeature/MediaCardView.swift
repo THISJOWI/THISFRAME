@@ -109,7 +109,14 @@ struct MediaCardView: View {
                     .strokeBorder(MareaTheme.Colors.borderGlow, lineWidth: 1)
             }
         }
+        #if os(macOS)
+        // A heavy dark shadow disappears on the cinematic dark canvas and
+        // looks muddy over macOS window surfaces. Desktop cards rely on
+        // spacing and the native selection/hover treatment instead.
+        .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
+        #else
         .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
+        #endif
     }
 
     // MARK: - Labels

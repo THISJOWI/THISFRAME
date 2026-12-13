@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 /// Design tokens for La Marea. Single source of truth — no raw colors,
 /// spacing or corner radii outside `DesignSystem`.
@@ -56,10 +59,17 @@ enum MareaTheme {
 
     enum Colors {
         /// App background — content provides the color (Netflix-style home).
+        #if os(macOS)
+        /// Let AppKit provide the desktop window surface so the split view,
+        /// toolbar and content read as one native Mac window. Other platforms
+        /// retain the cinema-black Marea canvas.
+        static let background = Color(nsColor: NSColor.windowBackgroundColor)
+        #else
         static let background = Color.adaptive(
             light: Palette.backgroundLight,
             dark: Palette.backgroundDark
         )
+        #endif
         /// Card / surface on top of the background.
         static let surface = Color.adaptive(
             light: Palette.surfaceLight,

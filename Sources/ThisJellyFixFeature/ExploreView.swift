@@ -18,6 +18,14 @@ struct ExploreView: View {
 
     private var chips: [CategoryChip] { libraryModel.categoryChips }
 
+    private var gridColumns: [GridItem] {
+        #if os(macOS)
+        [GridItem(.adaptive(minimum: 180, maximum: 240), spacing: 20, alignment: .top)]
+        #else
+        [GridItem(.adaptive(minimum: 120, maximum: 180), spacing: 14, alignment: .top)]
+        #endif
+    }
+
     /// Unique, card-worthy items (movies/series) matching the selected chip.
     private var items: [JellyfinMediaItem] {
         let all = libraryModel.allItems.filter { $0.type == "Movie" || $0.type == "Series" }
@@ -96,7 +104,7 @@ struct ExploreView: View {
 
     private var grid: some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 120), spacing: 14, alignment: .top)],
+            columns: gridColumns,
             spacing: 20
         ) {
             ForEach(items) { item in

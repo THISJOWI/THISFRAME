@@ -73,9 +73,10 @@ final class PlayerViewModel {
     /// `externalSubs`): maps the metadata-ranked pick to the overlay id
     /// without reusing stale per-episode ids.
     private var externalSubServerIndices: [Int?] = []
-    /// Subtitle tracks loaded as SRT from the server, with their cues.
-    /// All subtitles are rendered exclusively by the SwiftUI client overlay (black background).
+    /// External subtitle tracks downloaded as SRT for the fallback renderer.
     private var externalSubs: [(track: SubtitleTrack, cues: [SubtitleCue])] = []
+    /// Embedded tracks exposed by AVPlayer and rendered by Apple's caption pipeline.
+    private var nativeSubtitleTracks: [SubtitleTrack] = []
     /// Index into `externalSubs` when a subtitle track is selected.
     private var selectedExternalSubIndex: Int?
     /// Server-declared subtitle tracks without a playable overlay row:
@@ -85,10 +86,9 @@ final class PlayerViewModel {
     /// Server indices of text tracks whose SRT download/parse failed.
     var failedSubtitleServerIndices: Set<Int> = []
     /// Server index of the bitmap subtitle currently burned into the served
-    /// stream (pixels, not a legible track — no doubles possible). Nil =
-    /// overlay stream (-1, the invariant).
+    /// stream. Nil means the ordinary unburned video stream is active.
     var burnedInSubtitleServerIndex: Int?
-    /// Text for the SwiftUI subtitle overlay (black background).
+    /// Text for an external sidecar subtitle fallback. Embedded tracks render natively.
     var subtitleText: String?
 
     // MARK: - UI State
@@ -973,6 +973,7 @@ final class PlayerViewModel {
         // without the language the user had chosen.
         subtitleSelectionLocked = false
         externalSubs = []
+        nativeSubtitleTracks = []
         externalSubServerIndices = []
         selectedExternalSubIndex = nil
         subtitleText = nil
@@ -1286,7 +1287,7 @@ final class PlayerViewModel {
         await applySubtitleSelection(track)
     }
 
-    /// Select a subtitle track rendered exclusively in the black-background overlay. nil = off.
+    /// Select an embedded native track or an external SRT fallback. nil = off.
     private func applySubtitleSelection(_ track: SubtitleTrack?) async {
         guard let track else {
             await engine.selectSubtitleTrack(index: -1)
@@ -1296,17 +1297,20 @@ final class PlayerViewModel {
             refreshSubtitleTimer()
             return
         }
-        // Subtitles are rendered exclusively by the client overlay with black background.
-        // AVPlayer native legible rendering stays disabled in fullscreen (-1);
-        // when PiP is already active the same language is mirrored natively
-        // so the system window shows it (single renderer per surface).
-        await engine.selectSubtitleTrack(index: -1)
-        selectedExternalSubIndex = track.id
+        if track.isExternal {
+            // Sidecar subtitle files are not part of AVPlayer's media item.
+            await engine.selectSubtitleTrack(index: -1)
+            selectedExternalSubIndex = externalSubs.firstIndex { $0.track.id == track.id }
+        } else {
+            selectedExternalSubIndex = nil
+            subtitleText = nil
+            await engine.selectSubtitleTrack(index: track.id)
+        }
         selectedSubtitleTrackIndex = track.id
         updateSubtitleText()
         refreshSubtitleTimer()
         #if os(iOS)
-        if PipCoordinator.shared.isWindowActive {
+        if track.isExternal, PipCoordinator.shared.isWindowActive {
             applyPiPSubtitleMode(active: true)
         }
         #endif
@@ -1337,10 +1341,8 @@ final class PlayerViewModel {
                     // Seek targets are held by performSeek — refresh there.
                     guard let self, !self.isSeeking else { return }
                     self.updateSubtitleText()
-                    // External overlay path: the native layer must stay
-                    // cleared, or both renderers show text at once. Runs
-                    // here (not only on the 0.5 s tick) so an external-sub
-                    // drift is corrected within one cue interval.
+                    // Keep the native layer cleared while an external SRT is
+                    // active so it cannot duplicate the SwiftUI fallback.
                     self.engine.reconcileSubtitleSelection()
                 }
             }
@@ -1606,6 +1608,8 @@ final class PlayerViewModel {
 
     private func loadTracks() async {
         let union = unionAudioTracks(engineTracks: await engine.availableAudioTracks)
+        nativeSubtitleTracks = await engine.availableSubtitleTracks
+        availableSubtitleTracks = displayExternalSubs()
         // Reconstruye mientras haya novedad (el engine aterriza tarde, el
         // servido llega en render aparte): congela solo cuando estabiliza.
         if union != availableAudioTracks {
@@ -1625,20 +1629,14 @@ final class PlayerViewModel {
         // alone. Freezing before the (awaited) download populated the list left
         // the picker empty with no retry — the "subtitles never load" bug.
         await addExternalSubtitlesIfNeeded()
-        if !availableAudioTracks.isEmpty || !externalSubs.isEmpty {
+        await applyLanguagePreferences()
+        if !availableAudioTracks.isEmpty || !availableSubtitleTracks.isEmpty {
             tracksLoaded = externalSubsLoaded
         }
-        // Fullscreen invariant: native legible stays off (overlay renders).
-        // While PiP is active the native track IS the renderer — forcing -1
-        // here would mute PiP subs on every poll until tracks settle.
         #if os(iOS)
         if PipCoordinator.shared.isWindowActive {
             applyPiPSubtitleMode(active: true)
-        } else {
-            await engine.selectSubtitleTrack(index: -1)
         }
-        #else
-        await engine.selectSubtitleTrack(index: -1)
         #endif
     }
 
@@ -1723,9 +1721,10 @@ final class PlayerViewModel {
         return out
     }
 
-    /// All subtitles (both embedded and external) are served by the overlay list with 0-based IDs.
+    /// Embedded tracks use AVPlayer's native caption rendering. Sidecar files
+    /// remain in the overlay list because they are not part of the AVAsset.
     private func displayExternalSubs() -> [SubtitleTrack] {
-        externalSubs.map { $0.track }
+        nativeSubtitleTracks + externalSubs.map { $0.track }
     }
 
     /// Server streams of one type in embedding order: embedded tracks
@@ -1782,7 +1781,7 @@ final class PlayerViewModel {
         // the stored profile preference.
         let wanted = manualSubtitleLanguage ?? preferredSubtitles
         guard let wanted, !wanted.isEmpty else { return }
-        guard let pick = pickBestOverlayTrack(preferred: wanted) else {
+        guard let pick = pickBestSubtitleTrack(preferred: wanted) else {
             TJFLog("langPref subtitles: no match for \(wanted) among \(availableSubtitleTracks.count) tracks")
             return
         }
@@ -1793,18 +1792,24 @@ final class PlayerViewModel {
     /// Best overlay track for `preferred` using server stream metadata.
     /// Maps the ranked server stream back to its overlay id via
     /// `externalSubServerIndices` — never reuses a stale per-episode id.
-    private func pickBestOverlayTrack(preferred: String) -> SubtitleTrack? {
+    private func pickBestSubtitleTrack(preferred: String) -> SubtitleTrack? {
         // Overlay tracks mirror a subset of server subtitle streams (text
         // formats with parseable cues). Rank at the STREAM level so forced /
         // SDH / default flags decide, then map to the overlay track built
         // from that stream.
         let subStreams = serverMediaStreams.filter { $0.type == "Subtitle" }
-        guard let streamIdx = SubtitleSelection.bestStreamIndex(in: subStreams, preferred: preferred) else { return nil }
-        let pickedStream = subStreams[streamIdx]
-        // Prefer the overlay track built from this exact server stream.
-        if let serverIndex = pickedStream.index,
-           let overlayIdx = externalSubServerIndices.firstIndex(where: { $0 == serverIndex }) {
-            return externalSubs[overlayIdx].track
+        if let streamIdx = SubtitleSelection.bestStreamIndex(in: subStreams, preferred: preferred) {
+            let pickedStream = subStreams[streamIdx]
+            if pickedStream.isExternal == true,
+               let serverIndex = pickedStream.index,
+               let overlayIdx = externalSubServerIndices.firstIndex(where: { $0 == serverIndex }) {
+                return externalSubs[overlayIdx].track
+            }
+        }
+        if let native = nativeSubtitleTracks.first(where: {
+            LanguagePreferences.matches(preferred: preferred, trackLanguage: $0.language)
+        }) {
+            return native
         }
         // Fallback: first overlay track whose language matches (stream-level
         // flags unavailable, e.g. sidecar added post-load).
@@ -1837,7 +1842,7 @@ final class PlayerViewModel {
         // Bitmap (PGS/VobSub/DVB): sin texto convertible a SRT; fuera del
         // overlay y con la nativa permanentemente apagada en fullscreen.
         let candidates = serverMediaStreams.filter { stream in
-            guard stream.type == "Subtitle" else { return false }
+            guard stream.type == "Subtitle", stream.isExternal != false else { return false }
             return !PlaybackStreamPicker.bitmapCodecs.contains((stream.codec ?? "").lowercased())
         }
         guard !candidates.isEmpty else {
@@ -1967,7 +1972,7 @@ final class PlayerViewModel {
         if stream.isForced == true { captionParts.append("Forzados") }
         if stream.isHearingImpaired == true { captionParts.append("SDH") }
         let track = SubtitleTrack(
-            id: externalSubs.count,
+            id: 10_000 + externalSubs.count,
             name: display.title,
             language: stream.language,
             languageName: captionParts.isEmpty ? nil : captionParts.joined(separator: " · "),
@@ -2029,7 +2034,7 @@ final class PlayerViewModel {
     func refreshUnavailableSubtitleTracks() {
         let loaded = Set(externalSubServerIndices.compactMap { $0 })
         unavailableSubtitleTracks = Self.classifyUnservedSubtitles(
-            serverStreams: serverMediaStreams,
+            serverStreams: serverMediaStreams.filter { $0.type == "Subtitle" && $0.isExternal == true },
             loadedServerIndices: loaded,
             failedServerIndices: failedSubtitleServerIndices
         )
@@ -2077,6 +2082,8 @@ final class PlayerViewModel {
         // las filas overlay previas: sin esto, una actualización tardía tras un
         // swap apilaba las pistas del episodio anterior sobre las nuevas.
         externalSubs = []
+        nativeSubtitleTracks = []
+        availableSubtitleTracks = []
         externalSubServerIndices = []
         selectedExternalSubIndex = nil
         subtitleText = nil
@@ -2646,24 +2653,30 @@ final class PlayerViewModel {
         }
     }
 
-    /// Language of the currently selected overlay track (nil = off).
-    /// PiP mirrors THIS language natively — never a different one.
+    /// Language of the selected subtitle row (nil = off).
+    /// PiP mirrors this language natively when it has a matching track.
     var pipSubtitleLanguage: String? {
-        guard let idx = selectedExternalSubIndex, idx < externalSubs.count else { return nil }
-        return externalSubs[idx].track.language
+        guard let selectedSubtitleTrackIndex else { return nil }
+        return availableSubtitleTracks.first { $0.id == selectedSubtitleTrackIndex }?.language
     }
 
     /// Switch the subtitle renderer for PiP WITHOUT touching PiP itself.
     ///
     /// - active=true (window started): enable the embedded native option
     ///   matching the overlay selection so the system window shows subs.
-    /// - active=false (window stopped/restored): clear native again — the
-    ///   fullscreen overlay is the single renderer once more.
+    /// - active=false (window stopped/restored): restore the selected native
+    ///   track in fullscreen, or clear it for an external subtitle fallback.
     /// No-ops when subs are off or the engine is dead; never invents a
     /// language when there is no native match (engine stays clear).
     func applyPiPSubtitleMode(active: Bool) {
         guard !engineStopped else { return }
-        engine.setPiPSubtitleMode(active: active, language: active ? pipSubtitleLanguage : nil)
+        if active {
+            engine.setPiPSubtitleMode(active: true, language: pipSubtitleLanguage)
+        } else if let selected = availableSubtitleTracks.first(where: { $0.id == selectedSubtitleTrackIndex }), !selected.isExternal {
+            Task { await engine.selectSubtitleTrack(index: selected.id) }
+        } else {
+            Task { await engine.selectSubtitleTrack(index: -1) }
+        }
     }
     #endif
 

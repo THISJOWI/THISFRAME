@@ -343,10 +343,9 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
     /// - active=true: select the embedded legible option matching `language`
     ///   so the system window shows subtitles. No match (external-only SRT,
     ///   bitmap, or subs off) → stay cleared, never guess another language.
-    /// - active=false: restore the overlay invariant (native cleared, the
-    ///   SwiftUI overlay is the single renderer again).
-    /// Single-renderer per surface is preserved: fullscreen keeps the overlay
-    /// while PiP shows the native track; each window renders at most one.
+    /// - active=false: clear the native selection. The caller restores a
+    ///   selected embedded track when fullscreen returns, or keeps it cleared
+    ///   for an external SRT fallback.
     public func setPiPSubtitleMode(active: Bool, language: String?) {
         if active {
             withStateLock { pipSubtitleLanguage = language }

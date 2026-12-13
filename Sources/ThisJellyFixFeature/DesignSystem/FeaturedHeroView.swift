@@ -160,7 +160,9 @@ struct FeaturedHeroView<Header: View>: View {
     private var heroHeight: CGFloat {
         #if os(tvOS)
         520
-        #elseif os(macOS) || os(visionOS)
+        #elseif os(macOS)
+        360
+        #elseif os(visionOS)
         440
         #else
         440

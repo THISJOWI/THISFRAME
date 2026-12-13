@@ -93,6 +93,14 @@ struct SearchView: View {
         recentQueriesRaw.split(separator: "\n").map(String.init)
     }
 
+    private var resultGridColumns: [GridItem] {
+        #if os(macOS)
+        [GridItem(.adaptive(minimum: 180, maximum: 240), spacing: 20, alignment: .top)]
+        #else
+        [GridItem(.adaptive(minimum: 120, maximum: 180), spacing: 14, alignment: .top)]
+        #endif
+    }
+
     init(
         serverURL: URL,
         token: String,
@@ -242,7 +250,7 @@ struct SearchView: View {
                     .padding(.vertical, 32)
             } else {
                 LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 120), spacing: 14, alignment: .top)],
+                    columns: resultGridColumns,
                     spacing: 20
                 ) {
                     ForEach(filteredResults) { item in
@@ -573,7 +581,7 @@ struct SearchView: View {
                 .padding(.top, 8)
 
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 120), spacing: 14, alignment: .top)],
+                columns: resultGridColumns,
                 spacing: 20
             ) {
                 ForEach(catalogResults) { item in

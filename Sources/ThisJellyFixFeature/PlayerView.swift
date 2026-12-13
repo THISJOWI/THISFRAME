@@ -95,8 +95,6 @@ struct PlayerView: View {
     /// Episode list panel: shows all episodes of the current season so the
     /// user can switch without leaving the player.
     @State private var showingEpisodeList = false
-    /// Playback settings sheet: quality, speed, audio and subtitles in one place.
-    @State private var showingPlaybackSettings = false
     /// A retry from the error overlay is in flight (the button shows a spinner
     /// and cannot be tapped twice).
     @State private var isRetrying = false
@@ -493,7 +491,6 @@ struct PlayerView: View {
             onPlayPrevious: { viewModel.playPreviousEpisode() },
             onPlayNext: { viewModel.playNextNow() },
             onShowEpisodeList: { showingEpisodeList = true },
-            onShowPlaybackSettings: { showingPlaybackSettings = true }
         )
         .opacity(viewModel.showControls ? 1 : 0)
         .allowsHitTesting(viewModel.showControls)
@@ -520,37 +517,41 @@ struct PlayerView: View {
 
             // Tap catcher — below controls, above video
             .overlay {
-                Color.clear
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) {
-                        // Double-tap: toggle fit ↔ fill
-                        viewModel.setFill(!viewModel.isFill)
-                    }
-                    .onTapGesture {
-                        // The old A6 guard (`guard !isRouteSheetPresenting`)
-                        // bricked EVERY tap when the system skipped
-                        // routePickerViewDidEndPresentingRoutes — flag stuck
-                        // true, app "pillada". The route sheet is modal (its
-                        // own UI swallows touches), so the guard never
-                        // protected anything reachable; the auto-hide freeze
-                        // in onAirPlayPresenting is what keeps the host view
-                        // alive mid-presentation. Taps stay live regardless.
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            viewModel.showControls.toggle()
-                        }
-                        if viewModel.showControls {
-                            resetControlsTimer()
-                        } else {
-                            controlsTimer?.invalidate()
-                        }
-                    }
+                GeometryReader { geometry in
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .gesture(
+                            SpatialTapGesture(count: 2)
+                                .exclusively(before: SpatialTapGesture(count: 1))
+                                .onEnded { result in
+                                    switch result {
+                                    case .first(let value):
+                                        let delta = value.location.x < geometry.size.width / 2 ? -15.0 : 15.0
+                                        Task { await viewModel.seekRelative(delta) }
+                                        withAnimation(MareaMotion.standard) {
+                                            seekIndicator = SeekIndicator(text: delta > 0 ? "+15s" : "-15s")
+                                        }
+                                        Task {
+                                            try? await Task.sleep(for: .seconds(0.8))
+                                            withAnimation(MareaMotion.fade) { seekIndicator = nil }
+                                        }
+                                    case .second:
+                                        withAnimation(.easeInOut(duration: 0.2)) {
+                                            viewModel.showControls.toggle()
+                                        }
+                                        if viewModel.showControls { resetControlsTimer() }
+                                        else { controlsTimer?.invalidate() }
+                                    }
+                                }
+                        )
+                }
                     // The top and bottom bars stay visually clean; the
                     // existing playback options remain reachable here.
                     .contextMenu { playbackOptionsMenu }
             }
 
-            // Subtitles with dark background (single renderer).
-            // Native AVPlayer legible rendering is permanently disabled to eliminate duplicate un-backgrounded text.
+            // External sidecar subtitles use the SRT fallback renderer.
+            // Embedded tracks are drawn by AVPlayer and never enter this overlay.
             .overlay(alignment: .bottom) {
                 if let text = viewModel.subtitleText {
                     Text(text)
@@ -659,18 +660,6 @@ struct PlayerView: View {
                         .transition(.opacity)
                 }
                 #endif
-            }
-
-            // Seek/buffering feedback — the transport is working even though
-            // the picture hasn't caught up yet.
-            .overlay {
-                if viewModel.isSeeking || viewModel.isBuffering {
-                    ProgressView()
-                        .controlSize(.large)
-                        .tint(.white)
-                        .transition(.opacity)
-                        .accessibilityLabel(viewModel.isSeeking ? "Buscando" : "Cargando")
-                }
             }
 
             // Skip segment overlay (intro / recap / credits) — visible even
@@ -964,9 +953,6 @@ struct PlayerView: View {
             NavigationStack {
                 episodeListView
             }
-        }
-        .sheet(isPresented: $showingPlaybackSettings) {
-            PlaybackSettingsSheet(viewModel: viewModel)
         }
         #if os(iOS)
         .modifier(CastPickerSheetModifier(viewModel: viewModel))
@@ -1302,7 +1288,6 @@ private struct ControlsOverlay: View {
     var onPlayPrevious: (() -> Void)? = nil
     var onPlayNext: (() -> Void)? = nil
     var onShowEpisodeList: (() -> Void)? = nil
-    var onShowPlaybackSettings: (() -> Void)? = nil
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1417,8 +1402,50 @@ private struct ControlsOverlay: View {
                 .accessibilityLabel("Transmitir con Google Cast")
                 #endif
 
-                clusterButton("slider.horizontal.3") {
-                    onShowPlaybackSettings?()
+                Menu {
+                    Menu("Calidad · \(viewModel.selectedQuality.label)") {
+                        ForEach(StreamQuality.allCases) { quality in
+                            Button {
+                                Task { await viewModel.switchQuality(quality) }
+                            } label: {
+                                if quality == viewModel.selectedQuality {
+                                    Label(quality.label, systemImage: "checkmark")
+                                } else { Text(quality.label) }
+                            }
+                        }
+                    }
+                    Menu("Velocidad · \(viewModel.playbackRate.formatted(.number.precision(.fractionLength(0...2))))×") {
+                        ForEach([Float(0.5), 0.75, 1, 1.25, 1.5, 2], id: \.self) { rate in
+                            Button {
+                                Task { await viewModel.setPlaybackRate(rate) }
+                            } label: {
+                                let label = rate == 1 ? "Normal" : "\(rate.formatted(.number.precision(.fractionLength(0...2))))×"
+                                if rate == viewModel.playbackRate { Label(label, systemImage: "checkmark") }
+                                else { Text(label) }
+                            }
+                        }
+                    }
+                    Menu("Audio") {
+                        ForEach(viewModel.availableAudioTracks) { track in
+                            Button {
+                                Task { await viewModel.selectAudioTrack(track) }
+                            } label: {
+                                if track.id == viewModel.selectedAudioTrackIndex { Label(track.name, systemImage: "checkmark") }
+                                else { Text(track.name) }
+                            }
+                        }
+                    }
+                    .disabled(viewModel.availableAudioTracks.isEmpty)
+                    Button {
+                        viewModel.showSubtitlePicker = true
+                    } label: { Label("Subtítulos", systemImage: "captions.bubble") }
+                    .disabled(viewModel.availableSubtitleTracks.isEmpty && viewModel.unavailableSubtitleTracks.isEmpty)
+                } label: {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.title3)
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(.black.opacity(0.4), in: Circle())
                 }
                 .accessibilityLabel("Opciones de reproducción")
             }
@@ -1446,6 +1473,14 @@ private struct ControlsOverlay: View {
     // MARK: Transport
 
     private var transportRow: some View {
+        Group {
+        if viewModel.isBuffering || viewModel.isSeeking {
+            ProgressView()
+                .controlSize(.large)
+                .tint(.white)
+                .frame(width: 84, height: 84)
+                .accessibilityLabel(viewModel.isSeeking ? "Buscando" : "Cargando")
+        } else {
         HStack(spacing: 40) {
             transportButton(icon: "gobackward.15", size: 34, disabled: false) {
                 let target = max(0, viewModel.currentTime - 15)
@@ -1467,6 +1502,8 @@ private struct ControlsOverlay: View {
                 Task { await viewModel.seek(to: target) }
             }
             .accessibilityLabel("Avanzar 30 segundos")
+        }
+        }
         }
     }
 
