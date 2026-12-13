@@ -11,6 +11,9 @@ struct ListsView: View {
     let serverURL: URL
     let token: String
     let userId: String
+    /// When embedded (Guardados), the host owns the NavigationStack and this
+    /// view only contributes its content + destinations.
+    var showsNavigationStack: Bool = true
 
     @State private var playlists: [JellyfinMediaItem] = []
     @State private var collections: [JellyfinMediaItem] = []
@@ -24,16 +27,25 @@ struct ListsView: View {
         serverURL: URL,
         token: String,
         userId: String,
+        showsNavigationStack: Bool = true,
         client: any JellyfinPlaylistProviding = JellyfinPlaylistClient()
     ) {
         self.serverURL = serverURL
         self.token = token
         self.userId = userId
+        self.showsNavigationStack = showsNavigationStack
         self.client = client
     }
 
     var body: some View {
-        NavigationStack {
+        if showsNavigationStack {
+            NavigationStack { listContent }
+        } else {
+            listContent
+        }
+    }
+
+    private var listContent: some View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     if isLoading {
@@ -108,8 +120,7 @@ struct ListsView: View {
             }
             .task { await load() }
             .refreshable { await load() }
-        }
-        .navigationDestination(for: JellyfinMediaItem.self) { item in
+            .navigationDestination(for: JellyfinMediaItem.self) { item in
             ListDetailView(
                 playlist: item,
                 serverURL: serverURL,

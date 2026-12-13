@@ -1417,10 +1417,10 @@ private struct ControlsOverlay: View {
                 .accessibilityLabel("Transmitir con Google Cast")
                 #endif
 
-                clusterButton("gearshape") {
+                clusterButton("slider.horizontal.3") {
                     onShowPlaybackSettings?()
                 }
-                .accessibilityLabel("Ajustes de reproducción")
+                .accessibilityLabel("Opciones de reproducción")
             }
         }
         .padding(.horizontal, 16)
@@ -1860,7 +1860,7 @@ private struct PlaybackSettingsSheet: View {
                 }
                 #endif
             }
-            .navigationTitle("Ajustes de reproducción")
+            .navigationTitle("Reproducción")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -1870,6 +1870,14 @@ private struct PlaybackSettingsSheet: View {
                 }
             }
         }
+        // Contextual playback panel, not a full app-settings page.
+        #if os(iOS)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        #endif
+        #if os(macOS)
+        .frame(minWidth: 380, idealHeight: 460)
+        #endif
     }
 
     private var speedLabel: String {

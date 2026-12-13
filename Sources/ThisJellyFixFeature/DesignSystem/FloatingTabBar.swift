@@ -15,9 +15,9 @@ struct FloatingTabBar: View {
     /// The system may ask for no animation at all.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Favorites lives inside Home rows; the pill mirrors the native tabs.
-    /// Cuenta is reached from the avatar, not a persistent tab.
-    private var tabs: [MareaTab] { [.home, .search, .listas] }
+    /// Favorites and playlists live under Guardados; the pill mirrors the
+    /// native tabs. Cuenta is reached from the avatar, not a persistent tab.
+    private var tabs: [MareaTab] { [.home, .explore, .search, .saved] }
 
     var body: some View {
         HStack(spacing: MareaTheme.Spacing.lg) {

@@ -23,11 +23,12 @@ public struct ThisFrameRootView: View {
     /// Discovery + downloads state. Rebuilt whenever the library model
     /// changes so its library snapshot points at the live model.
     @State private var discoveryModel: DiscoveryModel?
-    #if os(iOS) || os(tvOS)
+    #if os(iOS) || os(tvOS) || os(visionOS)
     @State private var selectedTab: MareaTab = .home
     #endif
-    #if os(iOS)
+    // Foreground refresh is best-effort on every platform that reports it.
     @Environment(\.scenePhase) private var scenePhase
+    #if os(iOS)
     /// Floating PiP whose fullscreen player was already dismissed: the root
     /// view is the only owner that survives the player, so it re-presents it
     /// when the system asks for the UI back (4.5 — the old restore closure
@@ -112,6 +113,11 @@ public struct ThisFrameRootView: View {
                         // and tvOS styling — Home used to be the only screen.
                         tvOSTabContent(libModel: libModel, server: server)
                             .environment(discoveryModel)
+                        #elseif os(visionOS)
+                        // visionOS keeps a familiar window with the same content
+                        // areas as the other platforms.
+                        visionOSTabContent(libModel: libModel, server: server)
+                            .environment(discoveryModel)
                         #else
                         HomeView(
                             libraryModel: libModel,
@@ -145,6 +151,18 @@ public struct ThisFrameRootView: View {
             }
         }
         .preferredColorScheme(preferredColorScheme)
+        #if os(tvOS) || os(visionOS)
+        .onChange(of: selectedTab) { _, tab in
+            refreshArea(tab)
+        }
+        #endif
+        #if os(macOS) || os(tvOS) || os(visionOS)
+        // Best-effort foreground refresh; `refreshIfStale` throttles it.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let lib = libraryModel else { return }
+            Task { await lib.refreshIfStale() }
+        }
+        #endif
         #if os(iOS)
         // The system asks for the fullscreen UI back when the user taps the
         // floating window and no player is alive to claim the request.
@@ -153,17 +171,18 @@ public struct ThisFrameRootView: View {
         }
         .onChange(of: selectedTab) { _, tab in
             // TabView keeps views alive, so onAppear won't re-fire on tab
-            // switches — refresh resume when user returns to Inicio.
-            if tab == .home, let lib = libraryModel {
-                Task { await lib.refreshResume() }
-            }
+            // switches. Refresh by age, never a full download per tap.
+            refreshArea(tab)
         }
         .onChange(of: scenePhase) { _, phase in
             // Coming back from another app/client: Home is still mounted, so
             // NO onAppear fires, and progress recorded elsewhere (web, TV,
             // another phone) never reached "Estás viendo".
             guard phase == .active, let lib = libraryModel else { return }
-            Task { await lib.refreshResume() }
+            Task {
+                await lib.refreshIfStale()
+                await lib.refreshResume()
+            }
         }
         .onAppear {
             configureAudioSession()
@@ -432,17 +451,31 @@ public struct ThisFrameRootView: View {
                     )
                 }
 
+                Tab("Explorar", systemImage: "square.grid.2x2.fill", value: MareaTab.explore) {
+                    ExploreView(
+                        libraryModel: libModel,
+                        serverURL: server.baseURL,
+                        token: token,
+                        userId: userId
+                    )
+                }
+
                 Tab("Buscar", systemImage: "magnifyingglass", value: MareaTab.search) {
                     SearchView(serverURL: server.baseURL, token: token, userId: userId)
                 }
 
-                // Lists removed from tab bar — reachable from Profile.
+                Tab("Guardados", systemImage: "bookmark.fill", value: MareaTab.saved) {
+                    SavedView(serverURL: server.baseURL, token: token, userId: userId)
+                }
 
                 // Cuenta is deliberately NOT a persistent tab: the avatar
                 // (HomeActionPill) opens it, per the UX plan.
             }
             .tint(MareaTheme.Colors.accent)
             .tabBarMinimizeBehavior(.onScrollDown)
+            // iPad: the same tabs become a sidebar when the width allows,
+            // instead of stretching the phone layout. iPhone keeps the bar.
+            .tabViewStyle(.sidebarAdaptable)
         } else {
             // iOS 17–25: hide the native bar and float our glass pill instead
             // (Netflix-style). Tab selection and swipe still work — only the
@@ -460,17 +493,22 @@ public struct ThisFrameRootView: View {
                     .toolbar(.hidden, for: .tabBar)
                     .tag(MareaTab.home)
 
+                    ExploreView(
+                        libraryModel: libModel,
+                        serverURL: server.baseURL,
+                        token: token,
+                        userId: userId
+                    )
+                    .toolbar(.hidden, for: .tabBar)
+                    .tag(MareaTab.explore)
+
                     SearchView(serverURL: server.baseURL, token: token, userId: userId)
                         .toolbar(.hidden, for: .tabBar)
                         .tag(MareaTab.search)
 
-                    // UI-01: the floating pill shows a "Listas" button, so the
-                    // TabView MUST have a destination for it. Without this tag
-                    // the selection landed on a value with no view and the tab
-                    // appeared dead on iOS 17–25.
-                    ListsView(serverURL: server.baseURL, token: token, userId: userId)
+                    SavedView(serverURL: server.baseURL, token: token, userId: userId)
                         .toolbar(.hidden, for: .tabBar)
-                        .tag(MareaTab.listas)
+                        .tag(MareaTab.saved)
                 }
                 .tint(MareaTheme.Colors.accent)
 
@@ -503,13 +541,87 @@ public struct ThisFrameRootView: View {
             .tabItem { Label("Inicio", systemImage: "house.fill") }
             .tag(MareaTab.home)
 
+            ExploreView(
+                libraryModel: libModel,
+                serverURL: server.baseURL,
+                token: token,
+                userId: userId
+            )
+            .tabItem { Label("Explorar", systemImage: "square.grid.2x2.fill") }
+            .tag(MareaTab.explore)
+
             SearchView(serverURL: server.baseURL, token: token, userId: userId)
                 .tabItem { Label("Buscar", systemImage: "magnifyingglass") }
                 .tag(MareaTab.search)
 
+            SavedView(serverURL: server.baseURL, token: token, userId: userId)
+                .tabItem { Label("Guardados", systemImage: "bookmark.fill") }
+                .tag(MareaTab.saved)
+
             // Cuenta lives behind the Home avatar, not in the top tab bar.
         }
         .tint(MareaTheme.Colors.accent)
+    }
+    #endif
+
+    #if os(visionOS)
+    /// visionOS: same content areas in a familiar window; the system tab bar
+    /// keeps controls standard instead of forcing a spatial layout.
+    @ViewBuilder
+    private func visionOSTabContent(libModel: LibraryModel, server: JellyfinServer) -> some View {
+        let token = authModel.token ?? ""
+        let userId = authModel.currentUser?.id ?? ""
+        let userName = authModel.currentUser?.name ?? ""
+
+        TabView(selection: $selectedTab) {
+            HomeView(
+                libraryModel: libModel,
+                serverURL: server.baseURL,
+                token: token,
+                userId: userId,
+                userName: userName,
+                onLogout: performLogout
+            )
+            .tabItem { Label("Inicio", systemImage: "house.fill") }
+            .tag(MareaTab.home)
+
+            ExploreView(
+                libraryModel: libModel,
+                serverURL: server.baseURL,
+                token: token,
+                userId: userId
+            )
+            .tabItem { Label("Explorar", systemImage: "square.grid.2x2.fill") }
+            .tag(MareaTab.explore)
+
+            SearchView(serverURL: server.baseURL, token: token, userId: userId)
+                .tabItem { Label("Buscar", systemImage: "magnifyingglass") }
+                .tag(MareaTab.search)
+
+            SavedView(serverURL: server.baseURL, token: token, userId: userId)
+                .tabItem { Label("Guardados", systemImage: "bookmark.fill") }
+                .tag(MareaTab.saved)
+        }
+        .tint(MareaTheme.Colors.accent)
+    }
+    #endif
+
+    #if os(iOS) || os(tvOS) || os(visionOS)
+    /// Re-selecting an area refreshes by age: `refreshIfStale` throttles the
+    /// full reload, so switching tabs never fires one download per tap.
+    private func refreshArea(_ tab: MareaTab) {
+        guard let lib = libraryModel else { return }
+        Task {
+            switch tab {
+            case .home, .explore, .saved:
+                await lib.refreshIfStale()
+                if tab == .home {
+                    await lib.refreshResume()
+                }
+            case .search, .profile:
+                break
+            }
+        }
     }
     #endif
 

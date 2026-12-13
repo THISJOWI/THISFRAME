@@ -23,7 +23,6 @@ struct ProfileSettingsView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var showingEditName = false
-    @State private var showingSettings = false
 
     private let userClient: any JellyfinUserProviding
 
@@ -75,12 +74,17 @@ struct ProfileSettingsView: View {
                     } else {
                         profileHeader
 
-                        preferencesGroup
+                        playbackGroup
+
+                        appearanceGroup
 
                         if let serverURL, let token, let userId {
-                            listsSection(serverURL: serverURL, token: token, userId: userId)
+                            organizationGroup(serverURL: serverURL, token: token, userId: userId)
                         }
 
+                        advancedGroup
+
+                        // Sign-out is a separate, secondary action at the end.
                         Button {
                             onLogout()
                             dismiss()
@@ -184,37 +188,30 @@ struct ProfileSettingsView: View {
         Divider()
     }
 
-    @ViewBuilder
-    private var preferencesGroup: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Preferencias")
-                .font(.title3.bold())
-                .padding(.horizontal, 4)
+    // MARK: - Account groups
+    //
+    // Five mental groups (Cuenta y servidor = header, Reproducción,
+    // Apariencia, Organización, Avanzado) with sign-out kept apart. Rows are
+    // plain grouped lists, not a stack of decorated cards.
 
-            settingsRow(
-                icon: "circle.lefthalf.filled",
-                title: "Apariencia",
-                subtitle: "Claro, oscuro o según el sistema"
-            ) {
-                SettingsSectionScreen(title: "Apariencia") {
-                    AppearanceSettingsSection()
-                }
-            }
-
+    private var playbackGroup: some View {
+        group("Reproducción") {
             settingsRow(
                 icon: "play.circle",
-                title: "Reproducción",
-                subtitle: "Salto automático de introducción, resumen y ending"
+                title: "Salto automático",
+                subtitle: "Introducción, resumen y ending"
             ) {
                 SettingsSectionScreen(title: "Reproducción") {
                     SkipSettingsSection()
                 }
             }
 
+            rowDivider
+
             settingsRow(
                 icon: "captions.bubble",
                 title: "Audio y subtítulos",
-                subtitle: "Tamaño, idioma preferido y proveedores"
+                subtitle: "Tamaño, idioma y proveedores"
             ) {
                 SettingsSectionScreen(title: "Audio y subtítulos") {
                     VStack(spacing: 16) {
@@ -226,13 +223,29 @@ struct ProfileSettingsView: View {
                     }
                 }
             }
+        }
+    }
 
-            // Fase 1: integraciones y diagnóstico viven aquí, no en un destino
-            // "Ajustes" paralelo.
+    private var appearanceGroup: some View {
+        group("Apariencia") {
             settingsRow(
-                icon: "gearshape.2",
-                title: "Avanzado",
-                subtitle: "Integraciones y diagnóstico"
+                icon: "circle.lefthalf.filled",
+                title: "Tema",
+                subtitle: "Claro, oscuro o según el sistema"
+            ) {
+                SettingsSectionScreen(title: "Apariencia") {
+                    AppearanceSettingsSection()
+                }
+            }
+        }
+    }
+
+    private var advancedGroup: some View {
+        group("Avanzado") {
+            settingsRow(
+                icon: "wrench.and.screwdriver",
+                title: "Integraciones y diagnóstico",
+                subtitle: nil
             ) {
                 SettingsSectionScreen(title: "Avanzado") {
                     VStack(spacing: 16) {
@@ -246,108 +259,118 @@ struct ProfileSettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private func listsSection(
+    private func organizationGroup(
         serverURL: URL,
         token: String,
         userId: String
     ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Tus listas")
-                .font(.title3.bold())
-                .padding(.horizontal, 4)
+        group("Organización") {
+            NavigationLink {
+                ScrollView {
+                    FavoritesView(
+                        serverURL: serverURL,
+                        token: token,
+                        userId: userId,
+                        embedded: true
+                    )
+                }
+                .navigationTitle("Favoritos")
+            } label: {
+                settingsRowLabel(icon: "heart", title: "Favoritos", subtitle: nil)
+            }
+            .buttonStyle(.plain)
+
+            rowDivider
 
             NavigationLink {
                 ListsView(
                     serverURL: serverURL,
                     token: token,
-                    userId: userId
+                    userId: userId,
+                    showsNavigationStack: false
                 )
             } label: {
-                HStack(spacing: 14) {
-                    Image(systemName: "list.bullet")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(MareaTheme.Colors.accentText)
-                        .frame(width: 36, height: 36)
-                        .background(
-                            MareaTheme.Colors.accent.opacity(0.12),
-                            in: RoundedRectangle(cornerRadius: 10)
-                        )
-
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Listas personales")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text("Crea y organiza tus propias listas de contenido")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-
-                    Spacer(minLength: 8)
-
-                    Image(systemName: "chevron.right")
-                        .font(.caption.bold())
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 11)
-                .contentShape(Rectangle())
+                settingsRowLabel(icon: "list.bullet", title: "Listas y colecciones", subtitle: nil)
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    /// A titled grouped card. The only decoration is the group title; rows
+    /// inside are native-looking and separated by dividers.
+    private func group<Content: View>(
+        _ title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased())
+                .font(.caption.weight(.bold))
+                .tracking(1.1)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+
+            VStack(spacing: 0) { content() }
+                .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 16))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(MareaTheme.Colors.borderGlow, lineWidth: 0.5)
+                )
         }
     }
 
     private func settingsRow<Destination: View>(
         icon: String,
         title: String,
-        subtitle: String,
+        subtitle: String?,
         @ViewBuilder destination: () -> Destination
     ) -> some View {
         NavigationLink {
             destination()
         } label: {
-            HStack(spacing: 14) {
-                Image(systemName: icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(MareaTheme.Colors.accentText)
-                    .frame(width: 36, height: 36)
-                    .background(
-                        MareaTheme.Colors.accent.opacity(0.12),
-                        in: RoundedRectangle(cornerRadius: 10)
-                    )
+            settingsRowLabel(icon: icon, title: title, subtitle: subtitle)
+        }
+        .buttonStyle(.plain)
+    }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
+    /// Plain icon + title (+ optional subtitle). No colored icon box: the
+    /// account screen was carrying more decoration than information.
+    private func settingsRowLabel(
+        icon: String,
+        title: String,
+        subtitle: String?
+    ) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(MareaTheme.Colors.accentText)
+                .frame(width: 24)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                if let subtitle {
                     Text(subtitle)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
-
-                Spacer(minLength: 8)
-
-                Image(systemName: "chevron.right")
-                    .font(.caption.bold())
-                    .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 11)
-            .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 16))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .strokeBorder(MareaTheme.Colors.borderGlow, lineWidth: 0.5)
-            )
-            .contentShape(Rectangle())
+
+            Spacer(minLength: 8)
+
+            Image(systemName: "chevron.right")
+                .font(.caption.bold())
+                .foregroundStyle(.tertiary)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .contentShape(Rectangle())
     }
 
     private var rowDivider: some View {
         Divider()
-            .padding(.leading, 64)
+            .padding(.leading, 56)
     }
 
     // MARK: - Actions

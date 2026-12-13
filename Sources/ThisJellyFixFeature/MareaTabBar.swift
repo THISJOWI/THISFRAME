@@ -1,18 +1,20 @@
 import SwiftUI
 
+/// Top-level content areas. Account is NOT one of them: it is opened from the
+/// avatar (`HomeActionPill`) or the macOS sidebar's separate entry.
 enum MareaTab: Int, CaseIterable, Hashable {
     case home
+    case explore
     case search
-    case listas
-    case favorites
+    case saved
     case profile
 
     var icon: String {
         switch self {
         case .home: "house.fill"
+        case .explore: "square.grid.2x2.fill"
         case .search: "magnifyingglass"
-        case .listas: "list.bullet"
-        case .favorites: "heart.fill"
+        case .saved: "bookmark.fill"
         case .profile: "person.crop.circle.fill"
         }
     }
@@ -20,9 +22,9 @@ enum MareaTab: Int, CaseIterable, Hashable {
     var label: String {
         switch self {
         case .home: "Inicio"
+        case .explore: "Explorar"
         case .search: "Buscar"
-        case .listas: "Listas"
-        case .favorites: "Favoritos"
+        case .saved: "Guardados"
         case .profile: "Cuenta"
         }
     }

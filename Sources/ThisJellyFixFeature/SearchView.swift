@@ -1,6 +1,7 @@
 import SwiftUI
 import ThisJellyFixCore
 import ThisJellyFixNetworking
+import ThisJellyFixDiscovery
 
 struct SearchView: View {
     let serverURL: URL
@@ -21,6 +22,19 @@ struct SearchView: View {
     @State private var scope: SearchScope = .all
     /// Recent queries, newest first, one per line. Local only — never synced.
     @AppStorage("search.recentQueries") private var recentQueriesRaw = ""
+
+    // Landing suggestions (before the user types).
+    @State private var landingResume: [JellyfinMediaItem] = []
+    @State private var landingLocal: [JellyfinMediaItem] = []
+    @State private var landingGenreRows: [GenreRow] = []
+    @State private var landingCatalogRows: [CatalogRow] = []
+    @State private var landingLoaded = false
+
+    private struct GenreRow: Identifiable {
+        let id: String
+        let genre: String
+        let items: [JellyfinMediaItem]
+    }
 
     private let libraryClient: any JellyfinLibraryProviding
 
@@ -152,6 +166,7 @@ struct SearchView: View {
         .onChange(of: scope) { _, _ in
             selectedFilter = .all
         }
+        .task { await loadLanding() }
     }
 
     // MARK: - Content states
@@ -260,7 +275,7 @@ struct SearchView: View {
     }
 
     private var landing: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 24) {
             if !recentQueries.isEmpty {
                 HStack {
                     Text("Búsquedas recientes")
@@ -274,21 +289,144 @@ struct SearchView: View {
                 }
             }
 
-            VStack(spacing: 12) {
-                Image(systemName: "sparkle.magnifyingglass")
-                    .font(.system(size: 48))
-                    .foregroundStyle(MareaTheme.Colors.accent.opacity(0.6))
-                Text("Busca tu contenido favorito")
-                    .font(.headline)
-                    .foregroundStyle(.secondary)
-                Text(catalogConfigured
-                     ? "Busca en tu biblioteca y en el catálogo externo."
-                     : "Busca en tu biblioteca.")
+            if hasLandingSuggestions {
+                if !landingResume.isEmpty {
+                    suggestionRow(title: "Continuar viendo", source: "Tu biblioteca", items: landingResume)
+                }
+                if !landingLocal.isEmpty {
+                    suggestionRow(title: "Recomendado para ti", source: "Tu biblioteca", items: landingLocal)
+                }
+                ForEach(landingGenreRows) { row in
+                    suggestionRow(title: "Porque te gusta \(row.genre)", source: "Género", items: row.items)
+                }
+                #if os(iOS) || os(macOS)
+                ForEach(landingCatalogRows) { row in
+                    catalogSuggestionRow(row)
+                }
+                #endif
+            } else if landingLoaded {
+                VStack(spacing: 12) {
+                    Image(systemName: "sparkle.magnifyingglass")
+                        .font(.system(size: 48))
+                        .foregroundStyle(MareaTheme.Colors.accent.opacity(0.6))
+                    Text("Busca tu contenido favorito")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                    Text(catalogConfigured
+                         ? "Busca en tu biblioteca y en el catálogo externo."
+                         : "Busca en tu biblioteca.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 60)
+            }
+        }
+    }
+
+    private var hasLandingSuggestions: Bool {
+        !landingResume.isEmpty
+            || !landingLocal.isEmpty
+            || !landingGenreRows.isEmpty
+            || !landingCatalogRows.isEmpty
+    }
+
+    private func suggestionRow(
+        title: String,
+        source: String,
+        items: [JellyfinMediaItem]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title).font(.headline)
+                Text(source)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.top, recentQueries.isEmpty ? 80 : 32)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 14) {
+                    ForEach(items) { item in
+                        NavigationLink(value: item) {
+                            MediaCardView(
+                                item: item,
+                                imageURL: imageURL(for: item),
+                                revealWithRow: false
+                            )
+                        }
+                        .buttonStyle(PressableCardStyle())
+                    }
+                }
+            }
+        }
+    }
+
+    #if os(iOS) || os(macOS)
+    private func catalogSuggestionRow(_ row: CatalogRow) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(row.title).font(.headline)
+                Text("Catálogo")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 14) {
+                    ForEach(row.items) { item in
+                        NavigationLink(value: item) {
+                            CatalogCardView(
+                                item: item,
+                                state: discovery?.coordinator.entries.first {
+                                    (item.tmdbId != nil && $0.tmdbId == item.tmdbId) || $0.title == item.title
+                                }?.state,
+                                revealWithRow: false
+                            )
+                        }
+                        .buttonStyle(PressableCardStyle())
+                    }
+                }
+            }
+        }
+    }
+    #endif
+
+    /// Pre-typing suggestions: continue watching + local recommendations +
+    /// genre shelves, plus catalog rows when TMDB is configured. Each row is
+    /// labelled with where it comes from.
+    private func loadLanding() async {
+        guard !landingLoaded else { return }
+        landingLoaded = true
+
+        async let resumeFetch = try? libraryClient.fetchResumeItems(
+            userId: userId, serverURL: serverURL, token: token, limit: 12
+        )
+        async let recentFetch = try? libraryClient.fetchItems(
+            userId: userId, serverURL: serverURL, token: token,
+            parentId: nil, includeTypes: "Movie,Series",
+            limit: 100, orderBy: "DatePlayed", filters: nil
+        )
+        let resume = (await resumeFetch) ?? []
+        let recent = (await recentFetch) ?? []
+        landingResume = resume
+
+        let pool = recent + resume
+        landingLocal = LibraryRecommender.recommend(from: pool, limit: 12).map(\.item)
+
+        var byGenre: [String: [JellyfinMediaItem]] = [:]
+        for item in pool {
+            guard let genre = item.genres?.first else { continue }
+            byGenre[genre, default: []].append(item)
+        }
+        landingGenreRows = byGenre
+            .filter { $0.value.count >= 3 }
+            .sorted { $0.value.count > $1.value.count }
+            .prefix(3)
+            .map { GenreRow(id: $0.key, genre: $0.key, items: Array($0.value.prefix(12))) }
+
+        if catalogConfigured {
+            await discovery?.loadRows()
+            let trending = Array((discovery?.trendingRows ?? []).prefix(2))
+            let forYou = Array((discovery?.forYouRows ?? []).prefix(1))
+            landingCatalogRows = trending + forYou
         }
     }
 

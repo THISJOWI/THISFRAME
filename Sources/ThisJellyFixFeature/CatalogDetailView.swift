@@ -3,8 +3,11 @@ import SwiftUI
 import ThisJellyFixCore
 import ThisJellyFixDiscovery
 
-/// Detail screen for a catalogue item that is NOT in the Jellyfin library:
-/// poster, overview, download action (fast path + options sheet).
+/// Detail screen for a catalogue item that is NOT in the Jellyfin library.
+///
+/// It mirrors the library `DetailView`: same immersive backdrop hero, scrim,
+/// typography and metadata line. Only the primary action changes with state
+/// (already owned → nothing to request; queue → status; otherwise request).
 struct CatalogDetailView: View {
     let item: CatalogItem
     @Environment(DiscoveryModel.self) private var discovery: DiscoveryModel?
@@ -21,36 +24,49 @@ struct CatalogDetailView: View {
         }?.state
     }
 
+    private var hasActiveDownload: Bool {
+        guard let state else { return false }
+        return state.isFinished == false || state == .available
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                header
-                if let errorMessage {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
-                }
-                actionButtons
-                if let overview = item.overview, !overview.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Sinopsis").font(.headline)
-                        Text(overview)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                hero
+
+                VStack(alignment: .leading, spacing: 16) {
+                    if let errorMessage {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                    if let state, !item.isInLibrary, hasActiveDownload {
+                        activeDownload(state)
+                    }
+                    if let overview = item.overview, !overview.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Sinopsis").font(.headline)
+                            Text(overview)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
             }
-            .padding(24)
         }
-        .background(MareaTheme.Colors.surfaceOverlay)
+        .background(MareaTheme.Colors.background)
+        .ignoresSafeArea(edges: .top)
         .refreshable {
             // The download state lives in the service, not in this view:
             // re-reading it is what makes the button honest again.
             await discovery?.refreshDownloads()
         }
-        .navigationTitle(item.title)
+        .navigationTitle("")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarBackground(.hidden, for: .navigationBar)
         #endif
         .sheet(isPresented: $showOptions) {
             DownloadOptionsSheet(item: item) { options in
@@ -65,103 +81,147 @@ struct CatalogDetailView: View {
         }
     }
 
-    // MARK: - Sections
+    // MARK: - Hero
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            // Backdrop hero. TMDB already gave us the backdrop path — it was
-            // never used. It fades in over the page and gives the sheet the
-            // same depth the library detail screen has.
-            if let backdropURL = item.backdropURL {
+    /// Same composition as the library detail: full-bleed artwork, bottom
+    /// scrim melting into the app background, eyebrow + heavy title + metadata
+    /// + actions anchored bottom-leading.
+    private var hero: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .bottomLeading) {
                 MareaImageView(
-                    url: backdropURL,
-                    placeholder: "",
+                    url: item.backdropURL ?? item.posterURL,
+                    placeholder: String(item.title.prefix(1)),
                     width: 0,
-                    height: 0
+                    height: 0,
+                    fallbackURL: item.posterURL
                 )
-                .frame(height: 180)
-                .clipped()
-                .overlay(
-                    LinearGradient(
-                        colors: [.clear, MareaTheme.Colors.surfaceOverlay],
-                        startPoint: .center,
-                        endPoint: .bottom
-                    )
-                )
-                .clipShape(RoundedRectangle(cornerRadius: MareaTheme.Radius.card))
-            }
 
-            posterRow
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black.opacity(0.12), location: 0.38),
+                        .init(color: .black.opacity(0.62), location: 0.72),
+                        .init(color: .black.opacity(0.92), location: 0.9),
+                        .init(color: MareaTheme.Colors.background, location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(item.kind == .movie ? "PELÍCULA" : "SERIE")
+                        .font(.caption.weight(.bold))
+                        .tracking(1.5)
+                        .foregroundStyle(.white.opacity(0.7))
+
+                    Text(item.title)
+                        .font(.title2.weight(.heavy))
+                        .foregroundStyle(.white)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.72)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .shadow(color: .black.opacity(0.4), radius: 8, y: 3)
+
+                    Text(metadataLine)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.82))
+                        .lineLimit(2)
+
+                    heroActions
+                        .padding(.top, 2)
+                }
+                .padding(.horizontal, 24)
+                .padding(.bottom, 26)
+                .frame(maxWidth: 760, alignment: .leading)
+            }
+            .frame(width: proxy.size.width, height: heroHeight)
+            .clipped()
         }
+        .frame(height: heroHeight)
     }
 
-    private var posterRow: some View {
-        HStack(alignment: .top, spacing: 16) {
-            MareaImageView(
-                url: item.posterURL,
-                placeholder: String(item.title.prefix(1)),
-                width: 130,
-                height: 195
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .shadow(color: .black.opacity(0.4), radius: 8, y: 4)
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text(item.title).font(.title3.bold())
-                if let year = item.year {
-                    Text(String(year)).foregroundStyle(.secondary)
-                }
-                Label(
-                    item.kind == .movie ? "Película" : "Serie",
-                    systemImage: item.kind == .movie ? "film.fill" : "tv.fill"
-                )
-                .font(.caption)
-                .foregroundStyle(MareaTheme.Colors.accentText)
-                if item.isInLibrary {
-                    Label("Ya en tu biblioteca", systemImage: "checkmark.seal.fill")
-                        .font(.caption)
-                        .foregroundStyle(.green)
-                }
-            }
-            Spacer()
-        }
+    private var heroHeight: CGFloat {
+        #if os(macOS)
+        520
+        #else
+        460
+        #endif
     }
+
+    private var metadataLine: String {
+        var parts: [String] = []
+        if let year = item.year { parts.append(String(year)) }
+        parts.append(item.kind == .movie ? "Película" : "Serie")
+        parts.append(item.isInLibrary ? "Ya en tu biblioteca" : "Catálogo")
+        return parts.joined(separator: " · ")
+    }
+
+    // MARK: - Actions
 
     @ViewBuilder
-    private var actionButtons: some View {
-        if item.isInLibrary {
-            // Nothing to download — the title is already playable.
-        } else if !(discovery?.hasDownloadService ?? false) {
-            Label("Configura Radarr/Sonarr en Perfil para descargar.", systemImage: "info.circle")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-        } else if let state, state.isFinished == false || state == .available {
-            activeDownload(state)
-        } else {
-            HStack(spacing: 12) {
+    private var heroActions: some View {
+        HStack(spacing: 12) {
+            if item.isInLibrary {
+                heroBadge("En tu biblioteca", icon: "checkmark.seal.fill")
+            } else if !(discovery?.hasDownloadService ?? false) {
+                heroBadge("Configura Radarr/Sonarr en Cuenta", icon: "info.circle")
+            } else if !hasActiveDownload {
                 Button {
                     Task { await submit(options: nil) }
                 } label: {
-                    if isSubmitting {
-                        ProgressView().tint(.black)
-                    } else {
-                        Label("Descargar", systemImage: "arrow.down.circle.fill")
-                    }
+                    heroCapsule(
+                        isSubmitting ? "Enviando…" : "Solicitar",
+                        icon: "arrow.down.circle.fill",
+                        filled: true
+                    )
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(MareaTheme.Colors.accent)
+                .buttonStyle(.plain)
                 .disabled(isSubmitting)
 
                 Button {
                     showOptions = true
                 } label: {
-                    Label("Opciones", systemImage: "slider.horizontal.3")
+                    heroCapsule("Opciones", icon: "slider.horizontal.3", filled: false)
                 }
-                .buttonStyle(.bordered)
-                .tint(MareaTheme.Colors.accent)
+                .buttonStyle(.plain)
                 .disabled(isSubmitting)
             }
         }
+    }
+
+    /// Primary capsule: accent fill + icon disc, mirroring DetailView.
+    private func heroCapsule(_ title: String, icon: String, filled: Bool) -> some View {
+        HStack(spacing: 12) {
+            ZStack {
+                Circle()
+                    .fill(filled ? .white.opacity(0.18) : MareaTheme.Colors.glass)
+                    .frame(width: 36, height: 36)
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(filled ? .white : .primary)
+            }
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(filled ? .white : .primary)
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, 18)
+        .padding(.vertical, 7)
+        .frame(minWidth: 150, minHeight: 52)
+        .background(filled ? MareaTheme.Colors.accent : MareaTheme.Colors.glass, in: Capsule())
+        .shadow(color: filled ? MareaTheme.Colors.accent.opacity(0.3) : .clear, radius: 10, y: 4)
+        .contentShape(Capsule())
+    }
+
+    private func heroBadge(_ title: String, icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(.black.opacity(0.3), in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.5))
     }
 
     @ViewBuilder

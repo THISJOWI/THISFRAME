@@ -230,3 +230,67 @@ Implementado en la rama `feat/minimal-ux-redesign`:
 | 4 · Pulido | ◐ Parcial | Entradas de fila sin re-animar al volver a Home y sombra más sobria de la barra flotante. El resto exige revisión visual por dispositivo. |
 
 Verificación: `swift build` ✅, `swift test` ✅ 286 tests, y `xcodebuild` ✅ para los schemes `Feature-iOS`, `Feature-tvOS` y `Feature-visionOS`.
+
+## 13. Siguiente pasada — feedback más reciente
+
+Esta sección recoge la dirección más reciente del producto y **sustituye cualquier recomendación anterior en conflicto**. En particular, el botón de actualización descrito en el estado de ejecución se considera temporal y debe retirarse: la persona no quiere botón ni gesto manual.
+
+### Requisitos de experiencia
+
+1. **Recarga automática, sin control manual.** Eliminar el botón «Actualizar» del hero/Home y no volver a introducir pull-to-refresh. Actualizar cuando Home/Biblioteca vuelve a seleccionarse o la persona cambia de página/sección, con throttling para no disparar una descarga completa en cada navegación. Al reactivar la app, hacer refresh best-effort. Mantener el contenido visible durante carga. Comprobar qué datos requieren refresh completo y cuáles solo requieren actualizar progreso/solicitudes.
+2. **Recomendaciones en Buscar.** La pantalla inicial de Buscar debe mostrar una selección útil antes de escribir. Combinar picks locales de biblioteca, títulos que continúan, tendencias/recomendaciones de catálogo cuando TMDB esté configurado y filas por género cuando los datos existan. Rotular de dónde viene cada sugerencia; sin proveedor, todavía debe haber recomendaciones locales. Al escribir, reemplazar o desplazar las sugerencias con resultados de búsqueda.
+3. **Navbar más completo.** Actualmente los destinos reales son inconsistentes: iOS 26 expone Inicio/Buscar; la barra legacy añade Listas; tvOS expone Inicio/Buscar; macOS tiene sidebar con áreas distintas. Propuesta de áreas: **Inicio, Explorar, Buscar y Guardados**, más Cuenta desde avatar. Explorar agrupa bibliotecas/categorías; Guardados agrupa Favoritos y Listas. Solicitudes se integra en Explorar/Guardados solo si Radarr/Sonarr está configurado. No añadir Ajustes como destino de contenido. Adaptar navegación a sidebar en iPad/Mac/Vision Pro y foco remoto en Apple TV.
+4. **Hero de catálogo coherente con la biblioteca.** Las fichas Jellyfin usan un hero inmersivo en `DetailView`; `CatalogDetailView` actualmente muestra backdrop corto y fila poster/título. Unificar estructura, proporción, scrim, tipografía, metadata y posición de acciones. Cambia la acción según estado: «Reproducir» si está en biblioteca, «Solicitar» si aún no está, estado de cola si se pidió y reanudación si aplica. La ficha externa debe sentirse parte del mismo producto sin ocultar que todavía no está disponible.
+5. **Ajustes del reproductor más nativos.** La hoja actual es una `NavigationStack`/`List` con icono de engranaje y subhojas; aunque usa controles SwiftUI, visualmente se percibe como ajustes de app incrustados en vídeo. Rediseñar como menú/panel contextual propio de reproducción: controles primarios claros y opciones técnicas agrupadas en una presentación nativa por plataforma. En iPhone/iPad usar sheet compacta con filas estándar y valores actuales; en Mac popover/menú o panel apropiado a la ventana; en tvOS overlay de foco y filas grandes; en visionOS sheet/ventana familiar. Audio, subtítulos, velocidad y calidad deben seguir disponibles. Evaluar AVPlayerViewController solo como referencia/prototipo porque la integración de segmentos, subtítulos externos y Cast puede quedar fuera de sus controles nativos.
+6. **Perfil/Cuenta con secciones claras.** La vista única ya se titula Cuenta, pero aún presenta un header de perfil, un grupo Preferencias (Apariencia, Reproducción, Audio y subtítulos, Avanzado), Tus listas y Cerrar sesión como bloques distintos y visualmente cargados. Reorganizar en: **Cuenta y servidor** (identidad, servidor/usuario), **Reproducción** (audio/subtítulos y saltos), **Apariencia**, **Organización** (Favoritos/Listas) y **Avanzado** (integraciones/diagnóstico); cerrar sesión al final, como acción secundaria. Reducir iconos en cajas de color, subtítulos repetidos y tarjetas anidadas; usar filas nativas agrupadas donde resulte natural.
+
+### Detalle multiplataforma de esta pasada
+
+| Target | Navbar y búsqueda | Recarga | Player y perfil |
+|---|---|---|---|
+| **iOS (iPhone/iPad)** | Hacer visibles Inicio, Explorar, Buscar y Guardados sin un tab de Ajustes; Cuenta con avatar. iPhone usa tabs compactos; iPad puede convertirlos en sidebar/split view. Buscar enseña recomendaciones antes de editar el campo. | En cambio/reselección de área y foreground, con intervalo mínimo y sin UI manual. | Sheet de reproducción compacta con controles SwiftUI estándar; Cuenta con grupos claros. iPad respeta ancho, pointer, teclado y Stage Manager. |
+| **macOS** | Sidebar con Inicio, Explorar/bibliotecas, Buscar, Guardados y solicitudes configuradas; Cuenta desde toolbar/menu/avatar. Buscar con recomendaciones y campo nativo/teclado. | Al activar área/ventana y volver a Home, deduplicado por edad del snapshot; sin botón. | Popover/panel contextual en player, keyboard shortcuts y foco; Cuenta organizada en filas/sections macOS, no tarjeta móvil gigante. |
+| **tvOS (Apple TV)** | Agregar Explorar y Guardados además de Inicio/Buscar. Focus engine nativo, búsquedas sugeridas antes de teclado, entrada desde iPhone si sistema lo proporciona. | Al entrar/cambiar tab y al regresar a foreground; sin gesto pull ni botón. | Ajustes como overlay de reproducción seleccionable con mando; Cuenta secundaria, texto grande y pocas filas por pantalla. |
+| **visionOS (Apple Vision Pro)** | Navegación con áreas Inicio/Explorar/Buscar/Guardados en ventana; permitir sidebar/toolbar del sistema cuando el ancho lo permita. Recomendaciones visibles en la landing. | Al reaparecer/activar ventana y cambiar sección, sin control manual. | Panel nativo de reproducción dentro de ventana/sheet; Cuenta en ventana familiar. No hacer que Ajustes sea espacial por decoración. |
+
+### Orden de implementación recomendado
+
+1. **Navbar y Cuenta:** definir `MareaTab` y destinos consistentes; resolver dónde viven Explorar, Favoritos, Listas y Solicitudes; reducir secciones de Cuenta.
+2. **Actualizar por navegación:** quitar el botón del hero y conectar `refreshIfStale` al cambio/reselección de áreas relevantes en cada target. Mantener actualización por eventos propios y foreground; refresco por edad, no por cada `onAppear` repetido.
+3. **Recomendaciones de Buscar:** reusar `LibraryRecommender`/`DiscoveryModel` sin bloquear el campo; estados diferenciados por proveedor y plataforma. El landing actual tiene búsquedas recientes y mensaje, pero aún no recomendaciones.
+4. **Hero compartido:** separar composición visual reutilizable del modelo de acciones para DetailView y CatalogDetailView.
+5. **Player nativo:** crear especificación/maqueta por target antes de sustituir la hoja existente; preservar compatibilidad con audio/subtítulos/Cast/segmentos.
+6. **Revisión visual en todo el ecosistema:** capturas y recorridos en iPhone, iPad, Mac, Apple TV y Vision Pro; revisar foco, teclado, mando, tamaño de texto, modo claro/oscuro.
+
+### Aceptación específica
+
+- No queda botón de recarga en Home ni `.refreshable` en las vistas donde el gesto se quiere eliminar.
+- Cambiar de área o volver a Home muestra datos actualizados si el snapshot supera el límite de frescura; requests duplicadas se agrupan.
+- Buscar enseña recomendaciones útiles sin query en todos los targets; opciones externas desaparecen con una alternativa local cuando no hay TMDB.
+- Navbar expone las áreas solicitadas con la convención adecuada a cada OS; no muestra controles sin destino ni acceso muerto.
+- Una ficha de catálogo mantiene misma jerarquía visual que una ficha Jellyfin y comunica con claridad el estado/acción disponible.
+- Los ajustes del reproductor se perciben como controles contextuales de reproducción y siguen usando interacción nativa por plataforma.
+- Cuenta presenta cinco grupos mentales claros, reduce decoración de filas y deja Cerrar sesión como acción aparte.
+
+### Referencias Apple adicionales
+
+- [HIG: Search fields](https://developer.apple.com/design/human-interface-guidelines/search-fields): la búsqueda puede mostrar sugerencias y contenido para explorar antes de escribir.
+- [HIG: Focus and selection](https://developer.apple.com/design/human-interface-guidelines/focus-and-selection/): el foco debe ser evidente y coherente con mando, teclado y control indirecto.
+- [HIG: Designing for tvOS](https://developer.apple.com/design/human-interface-guidelines/designing-for-tvos/): arte, legibilidad a distancia y navegación Siri Remote.
+- [HIG: Sidebars](https://developer.apple.com/design/human-interface-guidelines/sidebars): navegación amplia y jerárquica en iPad, Mac y visionOS.
+
+## 14. Ejecución de la siguiente pasada (2026-12-13)
+
+| Requisito | Estado | Qué se hizo |
+|---|---|---|
+| 1 · Recarga automática | ✅ Hecho | Se retiró el botón «Actualizar» del hero (nunca hubo pull-to-refresh tras la pasada anterior). `refreshArea` refresca por edad al cambiar/reseleccionar área y `scenePhase` hace refresh best-effort al volver a primer plano en iOS/macOS/tvOS/visionOS. `refreshIfStale` agrupa peticiones; las filas siguen visibles. |
+| 2 · Recomendaciones en Buscar | ✅ Hecho | Landing con «Continuar viendo», «Recomendado para ti» (`LibraryRecommender`), filas «Porque te gusta …» y filas de catálogo (tendencias/para ti) cuando TMDB está configurado. Cada fila indica su fuente; sin proveedor siguen las locales. |
+| 3 · Navbar por áreas | ✅ Hecho | `MareaTab` = Inicio, Explorar, Buscar, Guardados (+ Cuenta desde avatar). Nuevas `ExploreView` y `SavedView` (Favoritos + Listas). Solicitudes en Explorar solo con Radarr/Sonarr. iOS/iPad (sidebar adaptable), macOS sidebar, tvOS y visionOS con las mismas áreas. |
+| 4 · Hero de catálogo | ✅ Hecho | `CatalogDetailView` usa la misma composición que `DetailView`: backdrop inmersivo, scrim, eyebrow, tipografía, metadata y acciones. La acción cambia según estado (en biblioteca / cola / solicitar / opciones). |
+| 5 · Ajustes del reproductor | ◐ Parcial | Se renombró a «Reproducción», el acceso pasa a un icono contextual (`slider.horizontal.3`) y en iOS se presenta como sheet compacta con detents. La reespecificación completa por target (popover macOS, overlay tvOS) queda pendiente, como el propio plan indica. |
+| 6 · Cuenta por grupos | ✅ Hecho | Cinco grupos: identidad/servidor (header), Reproducción, Apariencia, Organización (Favoritos/Listas) y Avanzado; cerrar sesión aparte. Filas agrupadas nativas, iconos sin caja de color y subtítulos recortados. |
+
+Verificación de esta pasada: `swift build` ✅, `swift test` ✅ 286 tests y `xcodebuild` ✅ para `Feature-iOS`, `Feature-tvOS` y `Feature-visionOS` (proyecto regenerado con `xcodegen` por los archivos nuevos).
+
+Pendiente real: validación visual y de foco con capturas/dispositivos (Fase 0 del plan original) y la especificación del panel de reproducción por target.
+

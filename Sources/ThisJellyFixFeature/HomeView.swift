@@ -134,7 +134,7 @@ struct HomeView: View {
 
                 List {
                     Section("Navegación") {
-                        ForEach(MareaTab.allCases.filter { $0 != .favorites }, id: \.self) { tab in
+                        ForEach(MareaTab.allCases.filter { $0 != .profile }, id: \.self) { tab in
                             Button {
                                 selectedTab = tab
                             } label: {
@@ -209,30 +209,19 @@ struct HomeView: View {
             }
         case .search:
             SearchView(serverURL: serverURL, token: token, userId: userId)
-        case .listas:
-            ListsView(
+        case .explore:
+            ExploreView(
+                libraryModel: libraryModel,
                 serverURL: serverURL,
                 token: token,
                 userId: userId
             )
-        case .favorites:
-            // Favorites removed from sidebar — redirect to home
-            NavigationStack {
-                scrollContent
-                    .navigationDestination(for: JellyfinMediaItem.self) { item in
-                        DetailView(
-                            item: item, serverURL: serverURL, token: token, userId: userId,
-                            onPlayerDismiss: { Task {
-                            // Wait for the async reportStopped HTTP request to land
-                            // before re-fetching, otherwise the server has no progress yet.
-                            // Only the resume row changes after playback, so refresh
-                            // just that row instead of re-running the whole library load.
-                            try? await Task.sleep(for: .seconds(2))
-                            await libraryModel.refreshResume(force: true)
-                        } }
-                        )
-                    }
-            }
+        case .saved:
+            SavedView(
+                serverURL: serverURL,
+                token: token,
+                userId: userId
+            )
         case .profile:
             ProfileView(userName: userName, onLogout: onLogout, serverURL: serverURL, token: token, userId: userId)
         }
@@ -460,27 +449,6 @@ struct HomeView: View {
 
             Spacer()
 
-            // Fase 3: explicit refresh is the visible control; Home no longer
-            // depends on a hidden pull gesture. Rows stay while it reloads.
-            if libraryModel.isLoading {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(onArtwork ? .white : .primary)
-                    .frame(width: 34, height: 34)
-            } else {
-                Button {
-                    Task { await refreshHome() }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(onArtwork ? Color.white : Color.primary)
-                        .frame(width: 34, height: 34)
-                        .background(MareaTheme.Colors.glass, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Actualizar inicio")
-            }
-
             HomeActionPill(
                 discovery: discovery,
                 userName: userName,
@@ -632,17 +600,5 @@ struct HomeView: View {
             try? await Task.sleep(for: .seconds(2))
             await libraryModel.refreshResume(force: true)
         }
-    }
-
-    /// Explicit refresh (header button): reloads the library and, where it
-    /// exists, the discovery shelves. Visible rows stay on screen while it runs.
-    private func refreshHome() async {
-        async let libraryReload: Void = libraryModel.load()
-        #if os(iOS) || os(macOS)
-        async let discoveryReload: Void = discovery?.loadRows() ?? ()
-        _ = await (libraryReload, discoveryReload)
-        #else
-        await libraryReload
-        #endif
     }
 }
