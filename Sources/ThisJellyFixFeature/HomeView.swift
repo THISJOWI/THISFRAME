@@ -380,30 +380,7 @@ struct HomeView: View {
                 #endif
             }
         }
-        // The backdrop sits behind the scroll view so over-scrolling upward
-        // reveals the hero's own artwork instead of a black band. It fades
-        // into the app background before the content rows start.
-        .background {
-            ZStack(alignment: .top) {
-                MareaTheme.Colors.background
-                if let first = heroSeries.first, let url = heroBackdropURL(first) {
-                    MareaImageView(url: url, placeholder: "", width: 0, height: 0)
-                        .frame(height: 460)
-                        .overlay(
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .clear, location: 0.55),
-                                    .init(color: MareaTheme.Colors.background, location: 1),
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .ignoresSafeArea(edges: .top)
-                        .allowsHitTesting(false)
-                }
-            }
-        }
+        .background(MareaTheme.Colors.background)
         // The pull gesture is gone on purpose: freshness is automatic on
         // appear and the header button is the explicit fallback.
         .onAppear {
@@ -630,27 +607,5 @@ struct HomeView: View {
             try? await Task.sleep(for: .seconds(2))
             await libraryModel.refreshResume(force: true)
         }
-    }
-
-    /// Backdrop used behind the scroll view for the over-scroll area.
-    private func heroBackdropURL(_ item: FeaturedSeries) -> URL? {
-        if let url = JellyfinArtwork.url(
-            for: item.series,
-            serverURL: serverURL,
-            shape: .landscape,
-            targetWidth: 900
-        ) {
-            return url
-        }
-        if let episode = item.resumeEpisode,
-           let url = JellyfinArtwork.url(
-               for: episode,
-               serverURL: serverURL,
-               shape: .landscape,
-               targetWidth: 900
-           ) {
-            return url
-        }
-        return item.series.artworkURL(serverURL: serverURL, shape: .poster)
     }
 }
