@@ -154,13 +154,20 @@ struct HomeView: View {
                             }
                         )
                 }
-
-                Section("Cuenta") {
-                    Label(MareaTab.profile.label, systemImage: MareaTab.profile.icon)
-                        .tag(MareaTab.profile)
-                }
             }
             .listStyle(.sidebar)
+            // Cuenta lives on the avatar pill (HomeActionPill), not here.
+            .scrollContentBackground(.hidden)
+            .background {
+                if #available(macOS 26, *) {
+                    Rectangle()
+                        .glassEffect(.regular, in: Rectangle())
+                        .ignoresSafeArea()
+                } else {
+                    MareaTheme.Colors.glass
+                        .ignoresSafeArea()
+                }
+            }
             // Preserve the native selection shape while bringing its tint in
             // line with the Crimson Frame accent.
             .tint(MareaTheme.Colors.crimsonFrame)
