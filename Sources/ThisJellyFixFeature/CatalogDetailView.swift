@@ -117,7 +117,7 @@ struct CatalogDetailView: View {
     /// scrim melting into the app background, eyebrow + heavy title + metadata
     /// + actions anchored bottom-leading.
     private var hero: some View {
-        let pull = item.kind == .movie || reduceMotion ? 0 : min(overscroll, 220)
+        let pull = reduceMotion ? 0 : min(overscroll, 220)
         let expandedHeroHeight = heroHeight + pull * 0.6
 
         return GeometryReader { proxy in
@@ -227,13 +227,6 @@ struct CatalogDetailView: View {
                 .disabled(isSubmitting)
             }
             }
-            #if os(iOS)
-            // Catalogue-only titles have no stream to send yet, but the
-            // receiver can be connected from here like from any other screen.
-            CastDeviceMenuButton()
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-            #endif
         }
     }
 

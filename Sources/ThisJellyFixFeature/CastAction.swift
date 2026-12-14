@@ -84,26 +84,4 @@ struct CastMenuItem: View {
         }
     }
 }
-
-/// Device switcher only (connect/disconnect) for screens with nothing
-/// playable yet, e.g. a catalogue item that is not in Jellyfin.
-struct CastDeviceMenuButton: View {
-    @ObservedObject private var cast = CastController.shared
-    @State private var showPicker = false
-
-    var body: some View {
-        Button {
-            showPicker = true
-        } label: {
-            Label {
-                Text(cast.isConnected ? "Transmitir: conectado" : "Transmitir")
-            } icon: {
-                CastIcon().frame(width: 18, height: 14)
-            }
-        }
-        .sheet(isPresented: $showPicker) {
-            CastDevicePickerSheet()
-        }
-    }
-}
 #endif
