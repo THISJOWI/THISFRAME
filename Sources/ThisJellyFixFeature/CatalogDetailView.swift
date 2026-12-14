@@ -76,24 +76,27 @@ struct CatalogDetailView: View {
                 }
             }
         }
-        let observedScroll: AnyView
-        if #available(iOS 18, macOS 15, *) {
-            observedScroll = AnyView(
-                scroll.onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    max(0, geometry.contentInsets.top - geometry.contentOffset.y)
-                } action: { _, pull in
-                    updateOverscroll(pull)
-                }
-            )
-        } else {
-            observedScroll = AnyView(
-                scroll
-                    .coordinateSpace(name: Self.scrollSpace)
-                    .onPreferenceChange(ScrollOffsetKey.self) { value in
-                        updateOverscroll(value)
+        // Inside a ViewBuilder an `if` is a view branch, so the assignments
+        // cannot live there: build the AnyView in a plain closure instead.
+        let observedScroll: AnyView = {
+            if #available(iOS 18, macOS 15, *) {
+                return AnyView(
+                    scroll.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                        max(0, geometry.contentInsets.top - geometry.contentOffset.y)
+                    } action: { _, pull in
+                        updateOverscroll(pull)
                     }
-            )
-        }
+                )
+            } else {
+                return AnyView(
+                    scroll
+                        .coordinateSpace(name: Self.scrollSpace)
+                        .onPreferenceChange(ScrollOffsetKey.self) { value in
+                            updateOverscroll(value)
+                        }
+                )
+            }
+        }()
         observedScroll
         .background(MareaTheme.Colors.background)
         .ignoresSafeArea(edges: .top)
