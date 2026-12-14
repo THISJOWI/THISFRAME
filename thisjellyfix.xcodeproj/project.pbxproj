@@ -107,6 +107,7 @@
 		2F9B4223AC85D9C2E9D7EB48 /* HandoffResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBBD2C4E8CBC681A8161FEE4 /* HandoffResolver.swift */; };
 		2FA18B01DA75DE4E0D9B61BB /* JellyfinPlaybackClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 708CC6C4AD140C5FD530E54A /* JellyfinPlaybackClient.swift */; };
 		2FC679D3A90C5EEA80C5A69C /* IntegrationsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1129D7EB9075EC47D94476 /* IntegrationsSection.swift */; };
+		2FC87AC508DCC53AA0B2C689 /* ScrollOffsetKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = F773E7B7A02CB47E5085C0B5 /* ScrollOffsetKey.swift */; };
 		2FCA1EF38BB9E1BC6D984761 /* Networking-tvOS.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 51695B1995A40FA7BE06F2FD /* Networking-tvOS.framework */; };
 		3094A4C7DC950BF0357EE04B /* FeaturedHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1FDA539E4552315DA82AAB6 /* FeaturedHeroView.swift */; };
 		30C39CE45B886D4555031BD5 /* DownloadCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF10F8D4613F087EAA9548D6 /* DownloadCoordinator.swift */; };
@@ -143,6 +144,7 @@
 		3BAF3070B04167743CE6CD92 /* Feature-iOS.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 29B8B6D4F2BC57EE6634479D /* Feature-iOS.framework */; };
 		3BD7E3542DDACF09FC3C5F2D /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D150E40E2CA61714BB72C24F /* SearchView.swift */; };
 		3BF87831B32E86795B3A22BB /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB4C1DE92983F2B02F9FAF05 /* LoginView.swift */; };
+		3C289D1634318B0E4FE8982D /* ScrollOffsetKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = F773E7B7A02CB47E5085C0B5 /* ScrollOffsetKey.swift */; };
 		3C830FE6B5CD7BD04959ED88 /* IntegrationConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD22A624FC28110E890D5272 /* IntegrationConfig.swift */; };
 		3C8CE7D51771E6F87BFA1A13 /* DownloadOptionsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05553AC038CAEC8B285F5923 /* DownloadOptionsSheet.swift */; };
 		3DC708B41CAC2CC220B4CEA8 /* CastDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = C99EA8D85FE4B67C3CD2D91F /* CastDevice.swift */; };
@@ -526,6 +528,7 @@
 		D4261614AFEA2FA5037713B1 /* SplitViewState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69845415B9D10408A1FABC9B /* SplitViewState.swift */; };
 		D4ABB923E6F471977DE2D87E /* JellyfinUser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1299D0FC3ECE91B5827C8AAD /* JellyfinUser.swift */; };
 		D564D1EB046522B893FC4E2B /* SavedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C79CC4A8DAE162481839DD53 /* SavedView.swift */; };
+		D643136E1D59F04039B73E31 /* ScrollOffsetKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = F773E7B7A02CB47E5085C0B5 /* ScrollOffsetKey.swift */; };
 		D67A9163974970FC4A51CBF8 /* DownloadsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A0A35B0D698DCB78411E69B /* DownloadsView.swift */; };
 		D7515041509C7FE20840D31E /* Feature-visionOS.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = E1730F8F94BE102A9E8DE78C /* Feature-visionOS.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		D76FE6D9D2D73085DE055F72 /* LocalNetworkAuthorizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 379AFC1970CB1DF9D980EF87 /* LocalNetworkAuthorizer.swift */; };
@@ -535,6 +538,7 @@
 		D83083A514F36370B5887D6B /* SubtitleSizeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6348BB2CAA8E2EB04A1C695D /* SubtitleSizeSettings.swift */; };
 		D84EC873CD1844F00962DBF4 /* JellyfinPlaylistClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EB221CEE75203F5EE23AE8A /* JellyfinPlaylistClient.swift */; };
 		D87F893ED2D2C736B56A41B5 /* SubtitleSizeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6348BB2CAA8E2EB04A1C695D /* SubtitleSizeSettings.swift */; };
+		D89694ED8AC7DD48F1CBE53F /* ScrollOffsetKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = F773E7B7A02CB47E5085C0B5 /* ScrollOffsetKey.swift */; };
 		D9B24CB559CA55E1C29EE522 /* CatalogCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F570A623B27EFB00434F42C /* CatalogCardView.swift */; };
 		DA7084D8F901761420F0BEB3 /* Core-macOS.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6C2DD8EB3A40E6B2F1E0F501 /* Core-macOS.framework */; };
 		DAB6C6100B4D3E1C370A620E /* Playback-tvOS.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 08D186E415A343598A9C5A82 /* Playback-tvOS.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -1254,6 +1258,7 @@
 		F131B2C0FE2407721ABC1360 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		F51A886EEBA41B779079A5E7 /* AirPlayRouteState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirPlayRouteState.swift; sourceTree = "<group>"; };
 		F545A64C6E3BEC8E3BC72D85 /* JellyfinUserProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinUserProfile.swift; sourceTree = "<group>"; };
+		F773E7B7A02CB47E5085C0B5 /* ScrollOffsetKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollOffsetKey.swift; sourceTree = "<group>"; };
 		F77B48E6D8F931CCE44A4E71 /* JellyfinUserActionClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinUserActionClient.swift; sourceTree = "<group>"; };
 		F7D37A490B1735CF546E5317 /* Core-iOS.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = "Core-iOS.framework"; sourceTree = BUILT_PRODUCTS_DIR; };
 		FD507E29FA9412A60002A5DA /* ChapterClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterClassifier.swift; sourceTree = "<group>"; };
@@ -1485,6 +1490,7 @@
 				1110A28323E1E010AC541C51 /* ProgressBarView.swift */,
 				CB62174F75826768421F5928 /* ResumeCardView.swift */,
 				38D9C6E2078ECBAFC3312333 /* RowSection.swift */,
+				F773E7B7A02CB47E5085C0B5 /* ScrollOffsetKey.swift */,
 				E54B3E1A9A057B9D8B2D3E78 /* SkeletonView.swift */,
 				087463C93897C7B0140D89E7 /* WrapLayout.swift */,
 			);
@@ -2532,6 +2538,7 @@
 				EF1954C61204EDF66520C1E0 /* RootView.swift in Sources */,
 				F2F76D5498E83096AC2DFED0 /* RowSection.swift in Sources */,
 				337DF721AC0A3097E5374B59 /* SavedView.swift in Sources */,
+				3C289D1634318B0E4FE8982D /* ScrollOffsetKey.swift in Sources */,
 				5D5F2642311899E17781667B /* SearchView.swift in Sources */,
 				747A851EFDBB661AFCD35CA5 /* SettingsView.swift in Sources */,
 				5C800F4E22FC67146816AFE8 /* SkeletonView.swift in Sources */,
@@ -2732,6 +2739,7 @@
 				D7794DC9A10839BA7021D43A /* RootView.swift in Sources */,
 				15073E7ADB019B19F974C7F6 /* RowSection.swift in Sources */,
 				D564D1EB046522B893FC4E2B /* SavedView.swift in Sources */,
+				2FC87AC508DCC53AA0B2C689 /* ScrollOffsetKey.swift in Sources */,
 				3BD7E3542DDACF09FC3C5F2D /* SearchView.swift in Sources */,
 				571E2F6ABDA5801136E216A9 /* SettingsView.swift in Sources */,
 				FDD15C60AA22A404DAFA880C /* SkeletonView.swift in Sources */,
@@ -2830,6 +2838,7 @@
 				080ECB69808C1302DD5DBEBC /* RootView.swift in Sources */,
 				B81BCD379A618CDB87A7FF5D /* RowSection.swift in Sources */,
 				61BF0454F8BEDBAB07066A39 /* SavedView.swift in Sources */,
+				D643136E1D59F04039B73E31 /* ScrollOffsetKey.swift in Sources */,
 				E2186BFEB1FDFA51EC8E998D /* SearchView.swift in Sources */,
 				39611BDA27AD31F22463642D /* SettingsView.swift in Sources */,
 				EECA21BFA418946114AFFEEF /* SkeletonView.swift in Sources */,
@@ -3131,6 +3140,7 @@
 				DF8DFB422337CC99208E59DA /* RootView.swift in Sources */,
 				5459491D21936B06837A0ADF /* RowSection.swift in Sources */,
 				3A0E95EC0B9C0ED132EEE262 /* SavedView.swift in Sources */,
+				D89694ED8AC7DD48F1CBE53F /* ScrollOffsetKey.swift in Sources */,
 				9E5DDE166D5BB74164021B4D /* SearchView.swift in Sources */,
 				7CDD94D99679B6573E08D673 /* SettingsView.swift in Sources */,
 				74E94FD3FB19FA5786FA161E /* SkeletonView.swift in Sources */,

@@ -65,8 +65,13 @@ struct DetailView: View {
     /// Bumped by the episodes button; the `ScrollViewReader` watches it because
     /// `ScrollViewProxy` can't be stored across the toolbar.
     @State private var scrollToEpisodesToken = 0
+    /// Rubber-band pull past the top edge. The content counter-offsets by it
+    /// so the hero stays anchored and no black gap shows above it.
+    @State private var overscroll: CGFloat = 0
 
     private static let episodesAnchor = "episodes"
+    /// Named coordinate space of the detail scroll, used to read its offset.
+    private static let scrollSpace = "detailScroll"
 
     /// Media type of what is actually playing: an episode swap changes
     /// `currentItemId` away from the navigated item (series → episode).
@@ -258,61 +263,87 @@ struct DetailView: View {
     private var detailContent: some View {
         ScrollViewReader { scroller in
             ScrollView(.vertical, showsIndicators: true) {
-                if let detail {
-                    VStack(alignment: .leading, spacing: 0) {
-                        hero(detail: detail)
+                // Anchors the hero to the top edge while the rubber band pulls:
+                // the counter-offset cancels the black gap above it. The
+                // measuring layer sits OUTSIDE that offset (feedback loop).
+                ZStack(alignment: .top) {
+                    if let detail {
+                        VStack(alignment: .leading, spacing: 0) {
+                            hero(detail: detail)
 
-                        VStack(alignment: .leading, spacing: 20) {
-                            errorBanners
+                            VStack(alignment: .leading, spacing: 20) {
+                                errorBanners
 
-                            if !videoChips.isEmpty {
-                                videoSection
-                            }
+                                if !videoChips.isEmpty {
+                                    videoSection
+                                }
 
-                            if let overview = detail.overview, !overview.isEmpty {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text("Sinopsis")
-                                        .font(.title3.bold())
-                                    Text(overview)
-                                        .font(.body)
-                                        .foregroundStyle(.secondary)
-                                        .fixedSize(horizontal: false, vertical: true)
+                                if let overview = detail.overview, !overview.isEmpty {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        Text("Sinopsis")
+                                            .font(.title3.bold())
+                                        Text(overview)
+                                            .font(.body)
+                                            .foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                }
+
+                                if detail.type == "Series" {
+                                    episodesSection
+                                        .id(Self.episodesAnchor)
                                 }
                             }
+                            .padding(.horizontal, 24)
+                            .padding(.top, 20)
+                            .frame(maxWidth: contentMaxWidth, alignment: .leading)
 
-                            if detail.type == "Series" {
-                                episodesSection
-                                    .id(Self.episodesAnchor)
-                            }
+                            // Spacer ensures scroll area extends beyond content
+                            Spacer(minLength: 80)
                         }
-                        .padding(.horizontal, 24)
-                        .padding(.top, 20)
-                        .frame(maxWidth: contentMaxWidth, alignment: .leading)
-
-                        // Spacer ensures scroll area extends beyond content
-                        Spacer(minLength: 80)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .transition(.opacity)
-                } else if isLoading {
-                    ProgressView("Cargando detalle…")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .offset(y: -overscroll)
+                        .transition(.opacity)
+                    } else if isLoading {
+                        ProgressView("Cargando detalle…")
+                            .frame(maxWidth: .infinity, minHeight: 400)
+                            .transition(.opacity)
+                    } else if let error = errorMessage {
+                        VStack(spacing: 16) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.largeTitle)
+                                .foregroundStyle(.orange)
+                            Text(error)
+                            Button("Reintentar") { Task { await loadDetail() } }
+                                .buttonStyle(.borderedProminent)
+                                .tint(MareaTheme.Colors.accent)
+                        }
                         .frame(maxWidth: .infinity, minHeight: 400)
                         .transition(.opacity)
-                } else if let error = errorMessage {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(.orange)
-                        Text(error)
-                        Button("Reintentar") { Task { await loadDetail() } }
-                            .buttonStyle(.borderedProminent)
-                            .tint(MareaTheme.Colors.accent)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 400)
-                    .transition(.opacity)
+                }
+                .background {
+                    GeometryReader { proxy in
+                        Color.clear.preference(
+                            key: ScrollOffsetKey.self,
+                            value: proxy.frame(in: .named(Self.scrollSpace)).minY
+                        )
+                    }
                 }
             }
             .frame(maxWidth: .infinity)
+            .coordinateSpace(name: Self.scrollSpace)
+            .onPreferenceChange(ScrollOffsetKey.self) { value in
+                let pull = max(0, value)
+                if pull == 0, overscroll > 0 {
+                    // Back at rest: finish with a spring instead of a snap.
+                    withAnimation(MareaMotion.standard) { overscroll = 0 }
+                } else {
+                    // Track the gesture 1:1 while pulling and while the
+                    // scroll view's own rubber band returns.
+                    overscroll = pull
+                }
+            }
             // The content fades in over the loading state instead of cutting
             // to it — the screen never "jumps" under the reader.
             .mareaAnimation(MareaMotion.fade, value: detail != nil)
@@ -466,13 +497,9 @@ struct DetailView: View {
                                 tmdbId: detail.tmdbId,
                                 kind: detail.type == "Series" ? .series : .movie
                             )
-                            heroFavoriteButton
                         }
                         VStack(alignment: .leading, spacing: MareaTheme.Spacing.sm) {
-                            HStack(spacing: MareaTheme.Spacing.sm) {
-                                heroPrimaryButton(detail: detail)
-                                heroFavoriteButton
-                            }
+                            heroPrimaryButton(detail: detail)
                             YouTubeTrailerButton(
                                 title: detail.name,
                                 tmdbId: detail.tmdbId,
@@ -594,25 +621,6 @@ struct DetailView: View {
         }
         if detail.type == "Series" { return "Muestra los episodios de la serie" }
         return detail.resumePositionSeconds != nil ? "Reanuda la reproducción" : "Inicia la reproducción"
-    }
-
-    private var heroFavoriteButton: some View {
-        Button {
-            toggleFavorite()
-        } label: {
-            Label(
-                isFavorite ? "En tu lista" : "Mi lista",
-                systemImage: isFavorite ? "heart.fill" : "heart"
-            )
-            .font(.headline)
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(.black.opacity(0.3), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.5))
-        }
-        .buttonStyle(.plain)
-        .disabled(isSavingFavorite)
     }
 
     private func heroPrimaryLabel(detail: JellyfinItemDetail) -> String {

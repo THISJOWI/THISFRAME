@@ -26,10 +26,34 @@ struct FeaturedHeroView<Header: View>: View {
     let onMoreInfo: (FeaturedSeries) -> Void
     /// Brand header rendered inside the hero (logo, wordmark, action pill).
     @ViewBuilder let header: () -> Header
+    /// Overscroll amount (points dragged past the top edge). 0 = normal state.
+    /// Drives the elastic expansion inspired by Apple TV's hero overscroll.
+    var overscrollAmount: CGFloat = 0
 
     @State private var selectedID: JellyfinMediaItem.ID?
     /// Auto-rotation pauses for people who asked the system to reduce motion.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Overscroll actually applied: capped so a violent drag never blows the
+    /// hero out of proportion, and zero for people who asked the system to
+    /// reduce motion.
+    private var effectiveOverscroll: CGFloat {
+        reduceMotion ? 0 : min(overscrollAmount, 220)
+    }
+
+    /// Height of the hero when expanded by overscroll. Each point of overscroll
+    /// adds a fraction of a point to the hero's height, so the drag intensity
+    /// maps directly to the visual expansion.
+    private var expandedHeight: CGFloat {
+        heroHeight + effectiveOverscroll * 0.6
+    }
+
+    /// A restrained scale adds depth while the height carries most of the
+    /// expansion. Keeping these effects balanced avoids magnifying the copy
+    /// and controls independently from the artwork.
+    private var expandedScale: CGFloat {
+        1 + effectiveOverscroll * 0.00035
+    }
 
     var body: some View {
         if !items.isEmpty {
@@ -53,7 +77,7 @@ struct FeaturedHeroView<Header: View>: View {
                 .scrollIndicators(.hidden)
                 .scrollTargetBehavior(.paging)
                 .scrollPosition(id: $selectedID)
-                .frame(height: heroHeight)
+                .frame(height: expandedHeight)
 
                 // Top scrim: keeps the integrated brand header and system status bar
                 // legible on any artwork. Extends into the status bar on iOS edge-to-edge.
@@ -83,7 +107,8 @@ struct FeaturedHeroView<Header: View>: View {
                         .padding(.top, 8)
                 }
             }
-            .frame(height: heroHeight)
+            .frame(height: expandedHeight)
+            .scaleEffect(expandedScale, anchor: .top)
             // The parent home scroll view already extends under the iOS
             // status bar. Letting this nested hero ignore the safe area too
             // expands its artwork beyond its own bounds during vertical
@@ -194,6 +219,12 @@ private struct FeaturedHeroCard: View {
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipped()
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                TapGesture().onEnded {
+                    onMoreInfo()
+                }
+            )
 
             // Heavier at the bottom: title and actions stay legible
             // on any artwork and melt into the page background.
@@ -233,12 +264,10 @@ private struct FeaturedHeroCard: View {
             HStack(spacing: MareaTheme.Spacing.sm) {
                 primaryActionButton
                 trailerButton
-                moreInfoButton
             }
             VStack(alignment: .leading, spacing: MareaTheme.Spacing.sm) {
                 primaryActionButton
                 trailerButton
-                moreInfoButton
             }
         }
     }
@@ -265,25 +294,6 @@ private struct FeaturedHeroCard: View {
             .padding(.vertical, 9)
             .background(MareaTheme.Colors.accent, in: Capsule())
             .shadow(color: MareaTheme.Colors.accent.opacity(0.35), radius: 8, y: 3)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var moreInfoButton: some View {
-        Button(action: onMoreInfo) {
-            HStack(spacing: 6) {
-                Image(systemName: "info.circle")
-                    .font(.system(size: 13, weight: .semibold))
-                Text("Más información")
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 9)
-            .background(.black.opacity(0.32), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.5))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

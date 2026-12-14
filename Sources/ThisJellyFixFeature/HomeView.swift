@@ -19,6 +19,11 @@ struct HomeView: View {
     /// Programmatic navigation path: Handoff resolution injects an item here so
     /// the NavigationStack pushes the DetailView immediately.
     @State private var navigationPath = NavigationPath()
+    /// Overscroll amount dragged past the top edge of the home scroll. Drives
+    /// the elastic hero expansion inspired by Apple TV.
+    @State private var heroOverscroll: CGFloat = 0
+    /// Named coordinate space of the home scroll, used to read its offset.
+    private static let scrollSpace = "homeScroll"
 
     var body: some View {
         #if os(macOS)
@@ -262,122 +267,154 @@ struct HomeView: View {
         let picks = LibraryRecommender.recommend(from: libraryModel.allItems)
         #endif
         let base = ScrollView {
-            VStack(alignment: .leading, spacing: MareaTheme.Spacing.lg) {
-                // E4: dead token — the retry button can never succeed, so the
-                // banner (and the empty-state button) offer a real way out.
-                if libraryModel.sessionExpired {
-                    HStack(spacing: 12) {
-                        Label("Sesión expirada", systemImage: "person.crop.circle.badge.exclamationmark")
-                            .foregroundStyle(.orange)
-                        Spacer()
-                        Button("Cerrar sesión", action: onLogout)
-                            .buttonStyle(.bordered)
-                            .tint(MareaTheme.Colors.accent)
-                    }
-                    .padding(.horizontal, MareaTheme.Spacing.xl)
-                }
-
-                if libraryModel.isLoading && libraryModel.rows.isEmpty {
-                    // Shimmering placeholders shaped like the real content —
-                    // the layout is already there when the rows land.
-                    VStack(alignment: .leading, spacing: MareaTheme.Spacing.lg) {
-                        SkeletonRowView()
-                        SkeletonRowView()
-                        SkeletonRowView()
-                    }
-                    .padding(.top, MareaTheme.Spacing.lg)
-                } else if let error = libraryModel.errorMessage, libraryModel.rows.isEmpty {
-                    VStack(spacing: 16) {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.largeTitle)
-                            .foregroundStyle(.orange)
-                        Text(error)
-                            .multilineTextAlignment(.center)
-                        if libraryModel.sessionExpired {
+            ZStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: MareaTheme.Spacing.lg) {
+                    // E4: dead token — the retry button can never succeed, so the
+                    // banner (and the empty-state button) offer a real way out.
+                    if libraryModel.sessionExpired {
+                        HStack(spacing: 12) {
+                            Label("Sesión expirada", systemImage: "person.crop.circle.badge.exclamationmark")
+                                .foregroundStyle(.orange)
+                            Spacer()
                             Button("Cerrar sesión", action: onLogout)
-                                .buttonStyle(.borderedProminent)
-                                .tint(MareaTheme.Colors.accent)
-                        } else {
-                            Button("Reintentar") { Task { await libraryModel.load() } }
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(.bordered)
                                 .tint(MareaTheme.Colors.accent)
                         }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 60)
-                } else {
-                    if !heroSeries.isEmpty {
-                        FeaturedHeroView(
-                            items: heroSeries,
-                            serverURL: serverURL,
-                            onPrimaryAction: openHero,
-                            onMoreInfo: openHeroDetail,
-                            header: { heroHeader(onArtwork: true) }
-                        )
-                    } else {
-                        heroHeader(onArtwork: false)
-                            .padding(.horizontal, MareaTheme.Spacing.lg)
-                            .padding(.top, MareaTheme.Spacing.sm)
+                        .padding(.horizontal, MareaTheme.Spacing.xl)
                     }
 
-                    #if os(iOS) || os(macOS)
-                    if libraryModel.rows.isEmpty {
-                        trendingShelf
-                        categoryChips
-                    }
-                    #endif
-
-                    let homeRows = libraryModel.rows.filter { $0.title == "Estás viendo" }
-                        + libraryModel.rows.filter { $0.title != "Estás viendo" }
-                    ForEach(Array(homeRows.enumerated()), id: \.element.id) { index, row in
-                        RowSection(
-                            title: displayTitle(for: row.title),
-                            items: row.items,
-                            wide: row.title == "Estás viendo",
-                            badgeFor: {
-                                CardBadge.badge(
-                                    for: $0,
-                                    resumeItems: resumeIds,
-                                    verifiedNewSeasonIDs: libraryModel.verifiedNewSeasonIDs
-                                )
-                            },
-                            imageURL: { libraryModel.imageURL(for: $0, wide: row.title == "Estás viendo") },
-                            fallbackImageURL: row.title == "Estás viendo"
-                                ? { libraryModel.posterURL(for: $0) }
-                                : nil,
-                            onPlayDirect: { item in directItem = item },
-                            onSeeAll: seeAllAction(for: row.title),
-                            animatesEntrance: !libraryModel.hasLoaded
-                        )
-
-                        // Keep the editorial order of the reference: local
-                        // picks and fresh trending content both sit high, just
-                        // after the continue-watching shelf.
-                        #if os(iOS) || os(macOS)
-                        if index == 0 {
-                            // Apple TV-style hierarchy: resume the current
-                            // watchlist directly under the featured artwork,
-                            // then browse categories and recommendations.
-                            categoryChips
-                            if !picks.isEmpty {
-                                recommendationsRow(picks, resumeIds: resumeIds)
+                    if libraryModel.isLoading && libraryModel.rows.isEmpty {
+                        // Shimmering placeholders shaped like the real content —
+                        // the layout is already there when the rows land.
+                        VStack(alignment: .leading, spacing: MareaTheme.Spacing.lg) {
+                            SkeletonRowView()
+                            SkeletonRowView()
+                            SkeletonRowView()
+                        }
+                        .padding(.top, MareaTheme.Spacing.lg)
+                    } else if let error = libraryModel.errorMessage, libraryModel.rows.isEmpty {
+                        VStack(spacing: 16) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.largeTitle)
+                                .foregroundStyle(.orange)
+                            Text(error)
+                                .multilineTextAlignment(.center)
+                            if libraryModel.sessionExpired {
+                                Button("Cerrar sesión", action: onLogout)
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(MareaTheme.Colors.accent)
+                            } else {
+                                Button("Reintentar") { Task { await libraryModel.load() } }
+                                    .buttonStyle(.borderedProminent)
+                                    .tint(MareaTheme.Colors.accent)
                             }
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                    } else {
+                        if !heroSeries.isEmpty {
+                            FeaturedHeroView(
+                                items: heroSeries,
+                                serverURL: serverURL,
+                                onPrimaryAction: openHero,
+                                onMoreInfo: openHeroDetail,
+                                header: { heroHeader(onArtwork: true) },
+                                overscrollAmount: heroOverscroll
+                            )
+                        } else {
+                            heroHeader(onArtwork: false)
+                                .padding(.horizontal, MareaTheme.Spacing.lg)
+                                .padding(.top, MareaTheme.Spacing.sm)
+                        }
+
+                        #if os(iOS) || os(macOS)
+                        if libraryModel.rows.isEmpty {
                             trendingShelf
+                            categoryChips
+                        }
+                        #endif
+
+                        let homeRows = libraryModel.rows.filter { $0.title == "Estás viendo" }
+                            + libraryModel.rows.filter { $0.title != "Estás viendo" }
+                        ForEach(Array(homeRows.enumerated()), id: \.element.id) { index, row in
+                            RowSection(
+                                title: displayTitle(for: row.title),
+                                items: row.items,
+                                wide: row.title == "Estás viendo",
+                                badgeFor: {
+                                    CardBadge.badge(
+                                        for: $0,
+                                        resumeItems: resumeIds,
+                                        verifiedNewSeasonIDs: libraryModel.verifiedNewSeasonIDs
+                                    )
+                                },
+                                imageURL: { libraryModel.imageURL(for: $0, wide: row.title == "Estás viendo") },
+                                fallbackImageURL: row.title == "Estás viendo"
+                                    ? { libraryModel.posterURL(for: $0) }
+                                    : nil,
+                                onPlayDirect: { item in directItem = item },
+                                onSeeAll: seeAllAction(for: row.title),
+                                animatesEntrance: !libraryModel.hasLoaded
+                            )
+
+                            // Keep the editorial order of the reference: local
+                            // picks and fresh trending content both sit high, just
+                            // after the continue-watching shelf.
+                            #if os(iOS) || os(macOS)
+                            if index == 0 {
+                                // Apple TV-style hierarchy: resume the current
+                                // watchlist directly under the featured artwork,
+                                // then browse categories and recommendations.
+                                categoryChips
+                                if !picks.isEmpty {
+                                    recommendationsRow(picks, resumeIds: resumeIds)
+                                }
+                                trendingShelf
+                            }
+                            #endif
+                        }
+
+                        #if os(iOS) || os(macOS)
+                        if libraryModel.rows.isEmpty && !picks.isEmpty {
+                            recommendationsRow(picks, resumeIds: resumeIds)
                         }
                         #endif
                     }
 
+                    // "Para ti" shelves: homogeneous rows after the library.
                     #if os(iOS) || os(macOS)
-                    if libraryModel.rows.isEmpty && !picks.isEmpty {
-                        recommendationsRow(picks, resumeIds: resumeIds)
-                    }
+                    forYouShelf
                     #endif
                 }
-
-                // "Para ti" shelves: homogeneous rows after the library.
-                #if os(iOS) || os(macOS)
-                forYouShelf
-                #endif
+                // Counter the rubber-band translation so the hero stays anchored
+                // to the top edge while it expands: no empty gap above it. At
+                // rest (or while scrolling normally) the value is 0.
+                .offset(y: -heroOverscroll)
+            }
+            .background {
+                // Reads the content's top edge relative to the scroll view.
+                // At rest at the top it is 0; dragging past the top edge makes
+                // it positive (elastic overscroll). iOS 17 / macOS 14 safe.
+                // Sits OUTSIDE the counter-offset on purpose: measuring the
+                // offset view would cancel itself into a feedback loop.
+                GeometryReader { proxy in
+                    Color.clear.preference(
+                        key: ScrollOffsetKey.self,
+                        value: proxy.frame(in: .named(Self.scrollSpace)).minY
+                    )
+                }
+            }
+        }
+        .coordinateSpace(name: Self.scrollSpace)
+        .onPreferenceChange(ScrollOffsetKey.self) { value in
+            let overscroll = max(0, value)
+            if overscroll == 0, heroOverscroll > 0 {
+                // Back at rest: finish with a spring instead of a snap.
+                withAnimation(MareaMotion.standard) { heroOverscroll = 0 }
+            } else {
+                // Track the gesture 1:1 while pulling and while the
+                // scroll view's own rubber band returns.
+                heroOverscroll = overscroll
             }
         }
         .background(MareaTheme.Colors.background)
