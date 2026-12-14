@@ -194,6 +194,13 @@ struct CatalogDetailView: View {
                 .disabled(isSubmitting)
             }
             }
+            #if os(iOS)
+            // Catalogue-only titles have no stream to send yet, but the
+            // receiver can be connected from here like from any other screen.
+            CastDeviceMenuButton()
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+            #endif
         }
     }
 
