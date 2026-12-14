@@ -1036,8 +1036,8 @@ struct PlayerView: View {
     }
 
     private func restoreOrientation() {
-        // Unlock immediately
-        UIApplication.shared.tjf_orientationLock = .all
+        // Back to portrait: the rest of the app never rotates.
+        UIApplication.shared.tjf_orientationLock = .portrait
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
             let windowScene = UIApplication.shared.connectedScenes
@@ -1047,9 +1047,9 @@ struct PlayerView: View {
             UINavigationController.attemptRotationToDeviceOrientation()
         }
 
-        // Safety: ensure unlocked after transition
+        // Safety: ensure the portrait lock after transition
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            UIApplication.shared.tjf_orientationLock = .all
+            UIApplication.shared.tjf_orientationLock = .portrait
         }
     }
     #endif
@@ -1065,7 +1065,7 @@ extension UIApplication {
 
     public var tjf_orientationLock: UIInterfaceOrientationMask {
         get {
-            (objc_getAssociatedObject(self, &Keys.orientationLock) as? UIInterfaceOrientationMask) ?? .all
+            (objc_getAssociatedObject(self, &Keys.orientationLock) as? UIInterfaceOrientationMask) ?? .portrait
         }
         set {
             objc_setAssociatedObject(self, &Keys.orientationLock, newValue, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)

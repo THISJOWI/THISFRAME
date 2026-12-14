@@ -222,7 +222,14 @@ struct DirectPlayer: View {
 
     private func close() {
         #if os(iOS)
-        UIApplication.shared.tjf_orientationLock = .all
+        // Back to the app's portrait-only layout.
+        UIApplication.shared.tjf_orientationLock = .portrait
+        if let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
+        }
+        UINavigationController.attemptRotationToDeviceOrientation()
         #endif
         onClosed()
     }
