@@ -35,7 +35,7 @@ struct HomeActionPill: View {
                 ZStack(alignment: .bottomTrailing) {
                     CastIcon()
                         .foregroundStyle(MareaTheme.Colors.crimsonFrame)
-                        .frame(width: 24, height: 18)
+                        .frame(width: 26, height: 20)
                         .overlay(CastIcon().stroke(MareaTheme.Colors.crimsonFrame, style: StrokeStyle(lineWidth: 2, lineCap: .round)))
                         .frame(width: 34, height: 34)
                     if cast.manager.state.isConnected {
