@@ -17,6 +17,13 @@ struct CatalogDetailView: View {
     @State private var isSubmitting = false
     @State private var errorMessage: String?
     @State private var confirmingRemove = false
+    /// Cast and crew from TMDB, so catalogue-only titles show the same row
+    /// as library ones. Empty when no metadata provider is configured.
+    @State private var credits: [CreditPerson] = []
+    @State private var overscroll: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let scrollSpace = "catalogDetailScroll"
 
     private var state: DownloadState? {
         discovery?.coordinator.entries.first { entry in
@@ -31,29 +38,51 @@ struct CatalogDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                hero
+            ZStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 20) {
+                    hero
 
-                VStack(alignment: .leading, spacing: 16) {
-                    if let errorMessage {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
-                    }
-                    if let state, !item.isInLibrary, hasActiveDownload {
-                        activeDownload(state)
-                    }
-                    if let overview = item.overview, !overview.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Sinopsis").font(.headline)
-                            Text(overview)
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 16) {
+                        if let errorMessage {
+                            Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
                         }
+                        if let state, !item.isInLibrary, hasActiveDownload {
+                            activeDownload(state)
+                        }
+                        if let overview = item.overview, !overview.isEmpty {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Sinopsis").font(.headline)
+                                Text(overview)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        CreditsRowView(title: "Reparto", people: credits)
                     }
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 24)
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 24)
+                .offset(y: -overscroll)
+            }
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(
+                        key: ScrollOffsetKey.self,
+                        value: proxy.frame(in: .named(Self.scrollSpace)).minY
+                    )
+                }
+            }
+        }
+        .coordinateSpace(name: Self.scrollSpace)
+        .onPreferenceChange(ScrollOffsetKey.self) { value in
+            let pull = max(0, value)
+            if pull == 0, overscroll > 0 {
+                withAnimation(MareaMotion.standard) { overscroll = 0 }
+            } else {
+                overscroll = pull
             }
         }
         .background(MareaTheme.Colors.background)
@@ -63,6 +92,7 @@ struct CatalogDetailView: View {
             // re-reading it is what makes the button honest again.
             await discovery?.refreshDownloads()
         }
+        .task { await loadCredits() }
         .navigationTitle("")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -87,7 +117,10 @@ struct CatalogDetailView: View {
     /// scrim melting into the app background, eyebrow + heavy title + metadata
     /// + actions anchored bottom-leading.
     private var hero: some View {
-        GeometryReader { proxy in
+        let pull = item.kind == .movie || reduceMotion ? 0 : min(overscroll, 220)
+        let expandedHeroHeight = heroHeight + pull * 0.6
+
+        return GeometryReader { proxy in
             ZStack(alignment: .bottomLeading) {
                 MareaImageView(
                     url: item.backdropURL ?? item.posterURL,
@@ -135,10 +168,10 @@ struct CatalogDetailView: View {
                 .padding(.bottom, 26)
                 .frame(maxWidth: 760, alignment: .leading)
             }
-            .frame(width: proxy.size.width, height: heroHeight)
+            .frame(width: proxy.size.width, height: expandedHeroHeight)
             .clipped()
         }
-        .frame(height: heroHeight)
+        .frame(height: expandedHeroHeight)
     }
 
     private var heroHeight: CGFloat {
@@ -304,6 +337,17 @@ struct CatalogDetailView: View {
 
     private func remove() async {
         await discovery?.coordinator.removeEntries(matching: item)
+    }
+
+    /// TMDB credits for catalogue-only titles (and for owned ones whose
+    /// detail screen is this one). Silent when no provider is configured.
+    private func loadCredits() async {
+        guard credits.isEmpty else { return }
+        guard let tmdbId = item.tmdbId else { return }
+        let key = IntegrationConfig().tmdbApiKey
+        guard let key, !key.isEmpty else { return }
+        credits = (try? await TMDBMetadataProvider(apiKey: key)
+            .credits(tmdbId: tmdbId, kind: item.kind)) ?? []
     }
 }
 #endif

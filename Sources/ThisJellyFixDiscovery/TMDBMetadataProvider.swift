@@ -106,6 +106,15 @@ public struct TMDBMetadataProvider: MetadataProvider {
             }
     }
 
+    /// Cast and crew for a catalogue title, normalized for the shared row.
+    /// Actors come first (seiyus are listed as actors with their character),
+    /// then the crew: producers, directors, writers…
+    public func credits(tmdbId: String, kind: CatalogItem.Kind) async throws -> [CreditPerson] {
+        let media = kind == .movie ? "movie" : "tv"
+        let response: TMDBCreditsResponse = try await get("/3/\(media)/\(tmdbId)/credits")
+        return response.credits
+    }
+
     // MARK: - HTTP
 
     private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
@@ -141,6 +150,57 @@ private struct PagedResults: Decodable {
 
 private struct TMDBVideosResponse: Decodable {
     let results: [TMDBVideoEntry]
+}
+
+private struct TMDBCreditsResponse: Decodable {
+    let cast: [TMDBPersonEntry]
+    let crew: [TMDBPersonEntry]
+
+    /// Actors first, then the crew deduplicated by person (TMDB lists one
+    /// entry per job, so a producer who also writes would repeat).
+    var credits: [CreditPerson] {
+        let actors = cast.prefix(24).map { entry in
+            CreditPerson(
+                id: "cast-\(entry.id)",
+                name: entry.name,
+                role: entry.character,
+                kind: "Actor",
+                imageURL: TMDBEntry.imageURL(path: entry.profilePath, size: "w185")
+            )
+        }
+
+        var seen = Set<Int>()
+        let crewMembers = crew.compactMap { entry -> CreditPerson? in
+            guard seen.insert(entry.id).inserted else { return nil }
+            return CreditPerson(
+                id: "crew-\(entry.id)",
+                name: entry.name,
+                role: entry.job,
+                kind: entry.department,
+                imageURL: TMDBEntry.imageURL(path: entry.profilePath, size: "w185")
+            )
+        }
+
+        return actors + crewMembers
+    }
+}
+
+private struct TMDBPersonEntry: Decodable {
+    let id: Int
+    let name: String
+    let character: String?
+    let job: String?
+    let department: String?
+    let profilePath: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case character
+        case job
+        case department
+        case profilePath = "profile_path"
+    }
 }
 
 private struct TMDBVideoEntry: Decodable {

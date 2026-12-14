@@ -31,6 +31,13 @@ struct JellyfinEpisodesResponse: Decodable {
     }
 }
 
+struct JellyfinPeopleResponse: Decodable {
+    let items: [JellyfinPerson]
+    enum CodingKeys: String, CodingKey {
+        case items = "Items"
+    }
+}
+
 // MARK: - Protocol
 
 public protocol JellyfinLibraryProviding: Sendable {
@@ -44,6 +51,8 @@ public protocol JellyfinLibraryProviding: Sendable {
     /// whose parent series has progress or was recently watched — used to keep
     /// a series visible in "Estás viendo" after the previous episode finishes.
     func fetchNextUp(userId: String, serverURL: URL, token: String, limit: Int) async throws -> [JellyfinMediaItem]
+    /// Cast and crew of an item (GET /Users/{userId}/Items/{itemId}/People).
+    func fetchPeople(userId: String, serverURL: URL, token: String, itemId: String) async throws -> [JellyfinPerson]
 }
 
 public extension JellyfinLibraryProviding {
@@ -59,6 +68,11 @@ public extension JellyfinLibraryProviding {
     /// Default no-op so test stubs that only implement the old protocol shape
     /// still compile without needing to add fetchNextUp.
     func fetchNextUp(userId: String, serverURL: URL, token: String, limit: Int) async throws -> [JellyfinMediaItem] {
+        return []
+    }
+
+    /// Default no-op so test stubs stay small; the real client implements it.
+    func fetchPeople(userId: String, serverURL: URL, token: String, itemId: String) async throws -> [JellyfinPerson] {
         return []
     }
 }
@@ -135,8 +149,7 @@ public struct JellyfinLibraryClient: JellyfinLibraryProviding {
         return response.items
     }
 
-    public func fetchSeasons(userId: String, serverURL: URL, token: String, seriesId: String) async throws -> [JellyfinSeason] {
-        var components = URLComponents(
+    public func fetchSeasons(userId: String, serverURL: URL, token: String, seriesId: String) async throws -> [JellyfinSeason] {        var components = URLComponents(
             url: serverURL.appendingPathComponent("Shows/\(seriesId)/Seasons"),
             resolvingAgainstBaseURL: false
         )!
@@ -174,8 +187,14 @@ public struct JellyfinLibraryClient: JellyfinLibraryProviding {
         return response.items
     }
 
-    public func searchItems(userId: String, serverURL: URL, token: String, query: String, includeTypes: String?, limit: Int) async throws -> [JellyfinMediaItem] {
-        var components = URLComponents(
+    public func fetchPeople(userId: String, serverURL: URL, token: String, itemId: String) async throws -> [JellyfinPerson] {
+        let url = serverURL.appendingPathComponent("Users/\(userId)/Items/\(itemId)/People")
+        let data = try await fetchData(from: url, token: token)
+        let response = try JSONDecoder().decode(JellyfinPeopleResponse.self, from: data)
+        return response.items
+    }
+
+    public func searchItems(userId: String, serverURL: URL, token: String, query: String, includeTypes: String?, limit: Int) async throws -> [JellyfinMediaItem] {        var components = URLComponents(
             url: serverURL.appendingPathComponent("Users/\(userId)/Items"),
             resolvingAgainstBaseURL: false
         )!
