@@ -267,7 +267,7 @@ struct DetailView: View {
 
     private var detailContent: some View {
         ScrollViewReader { scroller in
-            ScrollView(.vertical, showsIndicators: true) {
+            let scroll = ScrollView(.vertical, showsIndicators: true) {
                 // Anchors the hero to the top edge while the rubber band pulls:
                 // the counter-offset cancels the black gap above it. The
                 // measuring layer sits OUTSIDE that offset (feedback loop).
@@ -338,19 +338,26 @@ struct DetailView: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity)
-            .coordinateSpace(name: Self.scrollSpace)
-            .onPreferenceChange(ScrollOffsetKey.self) { value in
-                let pull = max(0, value)
-                if pull == 0, overscroll > 0 {
-                    // Back at rest: finish with a spring instead of a snap.
-                    withAnimation(MareaMotion.standard) { overscroll = 0 }
-                } else {
-                    // Track the gesture 1:1 while pulling and while the
-                    // scroll view's own rubber band returns.
-                    overscroll = pull
-                }
+            let observedScroll: AnyView
+            if #available(iOS 18, macOS 15, tvOS 18, visionOS 2, *) {
+                observedScroll = AnyView(
+                    scroll.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                        max(0, geometry.contentInsets.top - geometry.contentOffset.y)
+                    } action: { _, pull in
+                        updateOverscroll(pull)
+                    }
+                )
+            } else {
+                observedScroll = AnyView(
+                    scroll
+                        .coordinateSpace(name: Self.scrollSpace)
+                        .onPreferenceChange(ScrollOffsetKey.self) { value in
+                            updateOverscroll(value)
+                        }
+                )
             }
+            observedScroll
+            .frame(maxWidth: .infinity)
             // The content fades in over the loading state instead of cutting
             // to it — the screen never "jumps" under the reader.
             .mareaAnimation(MareaMotion.fade, value: detail != nil)
@@ -475,9 +482,7 @@ struct DetailView: View {
     // MARK: - Hero
 
     private func hero(detail: JellyfinItemDetail) -> some View {
-        let pull = detail.type == "Series" && !reduceMotion
-            ? min(overscroll, 220)
-            : 0
+        let pull = reduceMotion ? 0 : min(overscroll, 220)
         let expandedHeroHeight = heroHeight + pull * 0.6
 
         return GeometryReader { proxy in
@@ -700,6 +705,15 @@ struct DetailView: View {
             return
         }
         Task { await playEpisode(episode) }
+    }
+
+    private func updateOverscroll(_ value: CGFloat) {
+        let pull = max(0, value)
+        if pull == 0, overscroll > 0 {
+            withAnimation(MareaMotion.standard) { overscroll = 0 }
+        } else {
+            overscroll = pull
+        }
     }
 
     private var heroTitleSize: CGFloat {

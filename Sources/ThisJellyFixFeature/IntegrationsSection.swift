@@ -36,18 +36,18 @@ struct IntegrationsSection: View {
     private let config = IntegrationConfig()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 18) {
             Text("Integraciones")
                 .font(.headline)
 
-            tmdbField
+            tmdbSection
             Divider()
-            serviceFields(service: .radarr)
+            serviceSection(.radarr)
             Divider()
-            serviceFields(service: .sonarr)
+            serviceSection(.sonarr)
 
-            Text("Las claves se guardan en el Keychain del dispositivo. Radarr/Sonarr deben ser accesibles desde este dispositivo (LAN o túnel).")
-                .font(.caption)
+            Text("Las claves se guardan en el Keychain del dispositivo y los cambios se aplican al instante. Radarr/Sonarr deben ser accesibles desde este dispositivo (LAN o túnel).")
+                .font(.caption2)
                 .foregroundStyle(.secondary)
         }
         .padding(16)
@@ -63,61 +63,74 @@ struct IntegrationsSection: View {
 
     // MARK: - TMDB
 
-    private var tmdbField: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("TMDB — metadatos y recomendaciones")
-                .font(.subheadline.weight(.medium))
+    private var tmdbSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header(
+                icon: "sparkles.tv.fill",
+                title: "TMDB",
+                subtitle: "Metadatos, reparto y recomendaciones",
+                status: tmdbStatus
+            )
 
-            HStack {
-                if showTmdbKey {
-                    TextField("API key de TMDB", text: $tmdbKey)
-                        .textFieldStyle(.roundedBorder)
-                } else {
-                    SecureField("API key de TMDB", text: $tmdbKey)
-                        .textFieldStyle(.roundedBorder)
+            fieldLabel("API key")
+            HStack(spacing: 8) {
+                Group {
+                    if showTmdbKey {
+                        TextField("API key de TMDB", text: $tmdbKey)
+                    } else {
+                        SecureField("API key de TMDB", text: $tmdbKey)
+                    }
                 }
-                Button {
-                    showTmdbKey.toggle()
-                } label: {
-                    Image(systemName: showTmdbKey ? "eye.slash" : "eye")
-                }
-                .buttonStyle(.borderless)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
+
+                visibilityToggle($showTmdbKey)
             }
 
-            HStack(spacing: 12) {
-                Button {
+            HStack(spacing: 10) {
+                testButton(title: "Probar", isTesting: tmdbTesting, enabled: !tmdbKey.isEmpty) {
                     Task { await testTmdb() }
-                } label: {
-                    if tmdbTesting { ProgressView().scaleEffect(0.8) } else { Text("Probar") }
-                }
-                .buttonStyle(.bordered)
-                .tint(MareaTheme.Colors.accent)
-                .disabled(tmdbKey.isEmpty || tmdbTesting)
-
-                if let ok = tmdbResult {
-                    Label(
-                        ok ? "Conectado" : "Key rechazada",
-                        systemImage: ok ? "checkmark.circle" : "xmark.circle"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(ok ? .green : .red)
                 }
             }
         }
     }
 
+    @ViewBuilder
+    private var tmdbStatus: some View {
+        if let ok = tmdbResult {
+            statusPill(
+                ok ? "Conectado" : "Key rechazada",
+                icon: ok ? "checkmark.circle.fill" : "xmark.circle.fill",
+                color: ok ? .green : .red
+            )
+        } else if !tmdbKey.isEmpty {
+            statusPill("Configurado", icon: "checkmark.circle", color: .secondary)
+        } else {
+            statusPill("Sin configurar", icon: "circle.dashed", color: .secondary)
+        }
+    }
+
     // MARK: - Radarr / Sonarr
 
-    private func serviceFields(service: DownloadService) -> some View {
+    private func serviceSection(_ service: DownloadService) -> some View {
         let isRadarr = service == .radarr
         let url = isRadarr ? $radarrURL : $sonarrURL
         let key = isRadarr ? $radarrKey : $sonarrKey
         let show = isRadarr ? $showRadarrKey : $showSonarrKey
+        let name = isRadarr ? "Radarr" : "Sonarr"
 
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(isRadarr ? "Radarr — películas" : "Sonarr — series")
-                .font(.subheadline.weight(.medium))
+        return VStack(alignment: .leading, spacing: 10) {
+            header(
+                icon: isRadarr ? "film.fill" : "tv.fill",
+                title: name,
+                subtitle: isRadarr ? "Películas" : "Series",
+                status: serviceStatus(service)
+            )
 
+            fieldLabel("URL del servidor")
             TextField(isRadarr ? "http://radarr.local:7878" : "http://sonarr.local:8989", text: url)
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()
@@ -126,64 +139,61 @@ struct IntegrationsSection: View {
                 .keyboardType(.URL)
                 #endif
 
-            HStack {
-                if show.wrappedValue {
-                    TextField("API key", text: key)
-                        .textFieldStyle(.roundedBorder)
-                } else {
-                    SecureField("API key", text: key)
-                        .textFieldStyle(.roundedBorder)
+            fieldLabel("API key")
+            HStack(spacing: 8) {
+                Group {
+                    if show.wrappedValue {
+                        TextField("API key", text: key)
+                    } else {
+                        SecureField("API key", text: key)
+                    }
                 }
-                Button {
-                    show.wrappedValue.toggle()
-                } label: {
-                    Image(systemName: show.wrappedValue ? "eye.slash" : "eye")
-                }
-                .buttonStyle(.borderless)
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
+
+                visibilityToggle(show)
             }
 
-            Text("Consigue la API key en \(isRadarr ? "Radarr" : "Sonarr") → Settings → General → Security → API Key")
+            Text("Encuéntrala en \(name) → Ajustes → General → Seguridad.")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: 12) {
-                let isFilled = !url.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    && !key.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-
-                Button {
+            HStack(spacing: 10) {
+                testButton(
+                    title: "Probar conexión",
+                    isTesting: testing == service,
+                    enabled: isConfigured(service) && testing == nil
+                ) {
                     Task { await test(service) }
-                } label: {
-                    if testing == service {
-                        ProgressView().scaleEffect(0.8)
-                    } else {
-                        Text("Probar conexión")
-                    }
                 }
-                .buttonStyle(.bordered)
-                .tint(MareaTheme.Colors.accent)
-                .disabled(!isFilled || testing != nil)
 
-                if let ok = testResult[service] {
-                    Label(
-                        ok ? "Conectado" : "Fallo de conexión",
-                        systemImage: ok ? "checkmark.circle" : "xmark.circle"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(ok ? .green : .red)
-
-                    if !ok {
-                        // Say why: the user cannot tell a blocked local
-                        // network from a rejected key by looking at a label.
-                        Text(testFailure[service] ?? "")
-                            .font(.caption2)
-                            .foregroundStyle(.red)
-                            .fixedSize(horizontal: false, vertical: true)
+                if isConfigured(service) {
+                    Button(role: .destructive) {
+                        clear(service)
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.caption)
                     }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.red)
+                    .accessibilityLabel("Quitar configuración de \(name)")
                 }
             }
 
+            if testResult[service] == false, let reason = testFailure[service], !reason.isEmpty {
+                // Say why: the user cannot tell a blocked local network from a
+                // rejected key by looking at a label.
+                Text(reason)
+                    .font(.caption2)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
             #if os(iOS)
-            if testResult[isRadarr ? .radarr : .sonarr] == false {
+            if testResult[service] == false {
                 HStack(spacing: 12) {
                     Button("Permiso de red local") {
                         LocalNetworkAuthorizer.shared.triggerPrompt()
@@ -200,10 +210,135 @@ struct IntegrationsSection: View {
                     .buttonStyle(.borderless)
                     .foregroundStyle(.secondary)
                 }
-                .padding(.top, 2)
             }
             #endif
         }
+    }
+
+    // MARK: - Small pieces
+
+    private func header(
+        icon: String,
+        title: String,
+        subtitle: String,
+        status: some View
+    ) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(MareaTheme.Colors.crimsonFrame)
+                .frame(width: 30, height: 30)
+                .background(
+                    MareaTheme.Colors.crimsonFrame.opacity(0.14),
+                    in: RoundedRectangle(cornerRadius: 8)
+                )
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                Text(subtitle)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 8)
+
+            status
+        }
+    }
+
+    @ViewBuilder
+    private func serviceStatus(_ service: DownloadService) -> some View {
+        if let ok = testResult[service] {
+            statusPill(
+                ok ? "Conectado" : "Fallo",
+                icon: ok ? "checkmark.circle.fill" : "xmark.circle.fill",
+                color: ok ? .green : .red
+            )
+        } else if isConfigured(service) {
+            statusPill("Configurado", icon: "checkmark.circle", color: .secondary)
+        } else {
+            statusPill("Sin configurar", icon: "circle.dashed", color: .secondary)
+        }
+    }
+
+    private func statusPill(_ text: String, icon: String, color: Color) -> some View {
+        Label(text, systemImage: icon)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(color)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(color.opacity(0.12), in: Capsule())
+    }
+
+    private func fieldLabel(_ text: String) -> some View {
+        Text(text.uppercased())
+            .font(.caption2.weight(.semibold))
+            .tracking(0.6)
+            .foregroundStyle(.secondary)
+    }
+
+    private func visibilityToggle(_ show: Binding<Bool>) -> some View {
+        Button {
+            show.wrappedValue.toggle()
+        } label: {
+            Image(systemName: show.wrappedValue ? "eye.slash" : "eye")
+                .frame(width: 24, height: 24)
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.secondary)
+        .accessibilityLabel(show.wrappedValue ? "Ocultar clave" : "Mostrar clave")
+    }
+
+    private func testButton(
+        title: String,
+        isTesting: Bool,
+        enabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            if isTesting {
+                ProgressView().scaleEffect(0.8)
+            } else {
+                Text(title)
+            }
+        }
+        .buttonStyle(.bordered)
+        .tint(MareaTheme.Colors.accent)
+        .disabled(!enabled || isTesting)
+    }
+
+    // MARK: - State helpers
+
+    private func isConfigured(_ service: DownloadService) -> Bool {
+        let rawURL = (service == .radarr ? radarrURL : sonarrURL)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawKey = (service == .radarr ? radarrKey : sonarrKey)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return !rawURL.isEmpty && !rawKey.isEmpty
+    }
+
+    /// Accepts what people actually paste (`radarr.local:7878`, trailing
+    /// slashes) and returns a request-ready URL.
+    private func normalizedURL(_ raw: String) -> URL? {
+        var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return nil }
+        if !value.contains("://") { value = "http://" + value }
+        while value.hasSuffix("/") { value.removeLast() }
+        return URL(string: value)
+    }
+
+    private func clear(_ service: DownloadService) {
+        switch service {
+        case .radarr:
+            radarrURL = ""
+            radarrKey = ""
+        case .sonarr:
+            sonarrURL = ""
+            sonarrKey = ""
+        }
+        testResult[service] = nil
+        testFailure[service] = nil
     }
 
     // MARK: - Actions
@@ -221,13 +356,11 @@ struct IntegrationsSection: View {
         config.radarrApiKey = radarrKey.trimmingCharacters(in: .whitespacesAndNewlines)
         config.sonarrApiKey = sonarrKey.trimmingCharacters(in: .whitespacesAndNewlines)
         // Save URLs
-        config.radarrURL = URL(string: radarrURL.trimmingCharacters(in: .whitespacesAndNewlines))
-        config.sonarrURL = URL(string: sonarrURL.trimmingCharacters(in: .whitespacesAndNewlines))
+        config.radarrURL = normalizedURL(radarrURL)
+        config.sonarrURL = normalizedURL(sonarrURL)
         // Notify discovery model to refresh its configuration (e.g., download buttons)
         discovery.reloadConfiguration()
     }
-
-
 
     @MainActor
     private func test(_ service: DownloadService) async {
@@ -251,12 +384,7 @@ struct IntegrationsSection: View {
             testFailure[service] = "Falta la API key de \(name) (encuéntrala en Ajustes → General → Seguridad de \(name))."
             return
         }
-
-        var normalizedString = rawURL
-        if !normalizedString.contains("://") { normalizedString = "http://" + normalizedString }
-        while normalizedString.hasSuffix("/") { normalizedString.removeLast() }
-
-        guard let targetURL = URL(string: normalizedString) else {
+        guard let targetURL = normalizedURL(rawURL) else {
             testResult[service] = false
             testFailure[service] = "La URL no tiene un formato válido."
             return

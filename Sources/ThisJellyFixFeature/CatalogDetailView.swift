@@ -37,7 +37,7 @@ struct CatalogDetailView: View {
     }
 
     var body: some View {
-        ScrollView {
+        let scroll = ScrollView {
             ZStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 20) {
                     hero
@@ -76,15 +76,25 @@ struct CatalogDetailView: View {
                 }
             }
         }
-        .coordinateSpace(name: Self.scrollSpace)
-        .onPreferenceChange(ScrollOffsetKey.self) { value in
-            let pull = max(0, value)
-            if pull == 0, overscroll > 0 {
-                withAnimation(MareaMotion.standard) { overscroll = 0 }
-            } else {
-                overscroll = pull
-            }
+        let observedScroll: AnyView
+        if #available(iOS 18, macOS 15, *) {
+            observedScroll = AnyView(
+                scroll.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                    max(0, geometry.contentInsets.top - geometry.contentOffset.y)
+                } action: { _, pull in
+                    updateOverscroll(pull)
+                }
+            )
+        } else {
+            observedScroll = AnyView(
+                scroll
+                    .coordinateSpace(name: Self.scrollSpace)
+                    .onPreferenceChange(ScrollOffsetKey.self) { value in
+                        updateOverscroll(value)
+                    }
+            )
         }
+        observedScroll
         .background(MareaTheme.Colors.background)
         .ignoresSafeArea(edges: .top)
         .refreshable {
@@ -108,6 +118,15 @@ struct CatalogDetailView: View {
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text("Se eliminará la entrada de Radarr/Sonarr. Los archivos ya descargados no se borran.")
+        }
+    }
+
+    private func updateOverscroll(_ value: CGFloat) {
+        let pull = max(0, value)
+        if pull == 0, overscroll > 0 {
+            withAnimation(MareaMotion.standard) { overscroll = 0 }
+        } else {
+            overscroll = pull
         }
     }
 
