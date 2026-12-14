@@ -22,7 +22,6 @@ struct CatalogDetailView: View {
     @State private var credits: [CreditPerson] = []
     /// Transient explanation under the provider info button.
     @State private var showProviderHint = false
-    @State private var providerHintTask: Task<Void, Never>?
     @State private var overscroll: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -220,17 +219,22 @@ struct CatalogDetailView: View {
     @ViewBuilder
     private var heroActions: some View {
         VStack(alignment: .leading, spacing: 12) {
-            YouTubeTrailerButton(
-                title: item.title,
-                tmdbId: item.tmdbId,
-                kind: item.kind
-            )
+            HStack(spacing: 10) {
+                YouTubeTrailerButton(
+                    title: item.title,
+                    tmdbId: item.tmdbId,
+                    kind: item.kind
+                )
+                // The info button lives beside the trailer: it explains why
+                // requesting is unavailable, and toggles on/off.
+                if !item.isInLibrary, !(discovery?.hasDownloadService ?? false) {
+                    providerHint
+                }
+            }
             HStack(spacing: 12) {
             if item.isInLibrary {
                 heroBadge("En tu biblioteca", icon: "checkmark.seal.fill")
-            } else if !(discovery?.hasDownloadService ?? false) {
-                providerHint
-            } else if !hasActiveDownload {
+            } else if (discovery?.hasDownloadService ?? false), !hasActiveDownload {
                 Button {
                     Task { await submit(options: nil) }
                 } label: {
@@ -294,7 +298,7 @@ struct CatalogDetailView: View {
     private var providerHint: some View {
         HStack(spacing: 6) {
             Button {
-                flashProviderHint()
+                toggleProviderHint()
             } label: {
                 Image(systemName: "info.circle")
                     .font(.subheadline.weight(.semibold))
@@ -310,6 +314,8 @@ struct CatalogDetailView: View {
                 Text("Falta configurar el proveedor")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(.black.opacity(0.45), in: Capsule())
@@ -319,14 +325,9 @@ struct CatalogDetailView: View {
         }
     }
 
-    private func flashProviderHint() {
-        providerHintTask?.cancel()
-        withAnimation(MareaMotion.standard) { showProviderHint = true }
-        providerHintTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(2.5))
-            guard !Task.isCancelled else { return }
-            withAnimation(MareaMotion.fade) { showProviderHint = false }
-        }
+    /// The hint stays until the button is tapped again.
+    private func toggleProviderHint() {
+        withAnimation(MareaMotion.standard) { showProviderHint.toggle() }
     }
 
     @ViewBuilder
