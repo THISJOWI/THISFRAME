@@ -20,6 +20,8 @@ struct CastMenuItem: View {
     let userId: String
     let serverURL: URL
     let token: String
+    /// Toolbar presentation: just the Cast glyph, no title.
+    var compact: Bool = false
 
     @ObservedObject private var cast = CastController.shared
     @State private var showPicker = false
@@ -33,10 +35,17 @@ struct CastMenuItem: View {
                 showPicker = true
             }
         } label: {
-            Label {
-                Text("Transmitir")
-            } icon: {
-                CastIcon().frame(width: 18, height: 14)
+            if compact {
+                CastIcon()
+                    .foregroundStyle(MareaTheme.Colors.crimsonFrame)
+                    .frame(width: 24, height: 18)
+                    .frame(width: 34, height: 34)
+            } else {
+                Label {
+                    Text("Transmitir")
+                } icon: {
+                    CastIcon().frame(width: 18, height: 14)
+                }
             }
         }
         .sheet(isPresented: $showPicker) {

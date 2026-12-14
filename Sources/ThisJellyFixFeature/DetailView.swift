@@ -374,6 +374,24 @@ struct DetailView: View {
                 actionPill
             }
             #endif
+            #if os(iOS)
+            if let castTarget {
+                ToolbarItem(placement: .topBarTrailing) {
+                    CastMenuItem(
+                        itemId: castTarget.itemId,
+                        title: castTarget.title,
+                        subtitle: castTarget.subtitle,
+                        artworkURL: castTarget.artworkURL,
+                        startTime: castTarget.startTime,
+                        userId: userId,
+                        serverURL: serverURL,
+                        token: token,
+                        compact: true
+                    )
+                    .actionPillBackground()
+                }
+            }
+            #endif
         }
         .sheet(isPresented: $showingAddToList) {
             AddToPlaylistPickerView(
@@ -408,20 +426,6 @@ struct DetailView: View {
                         Label("Episodios", systemImage: "list.bullet")
                     }
                 }
-                #if os(iOS)
-                if let castTarget {
-                    CastMenuItem(
-                        itemId: castTarget.itemId,
-                        title: castTarget.title,
-                        subtitle: castTarget.subtitle,
-                        artworkURL: castTarget.artworkURL,
-                        startTime: castTarget.startTime,
-                        userId: userId,
-                        serverURL: serverURL,
-                        token: token
-                    )
-                }
-                #endif
                 Divider()
             }
 
