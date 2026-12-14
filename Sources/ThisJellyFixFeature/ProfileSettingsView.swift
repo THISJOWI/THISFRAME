@@ -106,6 +106,12 @@ struct ProfileSettingsView: View {
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 24)
+                #if os(macOS)
+                // Wide sheet: keep the settings column readable instead of
+                // stretching every row across the whole window.
+                .frame(maxWidth: 720)
+                .frame(maxWidth: .infinity)
+                #endif
             }
             .background(MareaTheme.Colors.background)
             .navigationTitle("Cuenta")

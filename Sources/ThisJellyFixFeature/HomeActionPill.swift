@@ -100,6 +100,11 @@ struct HomeActionPill: View {
                     token: token,
                     userId: userId
                 )
+                // macOS sheets open at their content size: give the account
+                // settings a full-window canvas instead of a cramped panel.
+                #if os(macOS)
+                .frame(minWidth: 780, idealWidth: 900, minHeight: 620, idealHeight: 760)
+                #endif
             }
         }
         .padding(.horizontal, 8)
