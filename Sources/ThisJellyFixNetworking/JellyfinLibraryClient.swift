@@ -188,7 +188,10 @@ public struct JellyfinLibraryClient: JellyfinLibraryProviding {
     }
 
     public func fetchPeople(userId: String, serverURL: URL, token: String, itemId: String) async throws -> [JellyfinPerson] {
-        let url = serverURL.appendingPathComponent("Users/\(userId)/Items/\(itemId)/People")
+        // The user id is part of the signature for symmetry with the rest of
+        // the client; the People endpoint itself is item-scoped.
+        _ = userId
+        let url = serverURL.appendingPathComponent("Items/\(itemId)/People")
         let data = try await fetchData(from: url, token: token)
         let response = try JSONDecoder().decode(JellyfinPeopleResponse.self, from: data)
         return response.items
