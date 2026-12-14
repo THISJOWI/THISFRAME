@@ -27,7 +27,7 @@ struct HomeActionPill: View {
     }
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 6) {
             #if os(iOS)
             Button {
                 showCastPicker = true
@@ -37,7 +37,7 @@ struct HomeActionPill: View {
                         .foregroundStyle(MareaTheme.Colors.crimsonFrame)
                         .frame(width: 24, height: 18)
                         .overlay(CastIcon().stroke(MareaTheme.Colors.crimsonFrame, style: StrokeStyle(lineWidth: 2, lineCap: .round)))
-                        .frame(width: 30, height: 30)
+                        .frame(width: 34, height: 34)
                     if cast.manager.state.isConnected {
                         Circle()
                             .fill(MareaTheme.Colors.accent)
@@ -88,7 +88,7 @@ struct HomeActionPill: View {
                     .frame(width: 28, height: 28)
                     .clipShape(Circle())
                 }
-                .frame(width: 30, height: 30)
+                .frame(width: 34, height: 34)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Perfil de \(userName)")
@@ -107,8 +107,8 @@ struct HomeActionPill: View {
                 #endif
             }
         }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 2)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
         .pillGlassBackground()
     }
 }
