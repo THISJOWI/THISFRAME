@@ -18,6 +18,7 @@
 		02B4D9325267E5D87647323C /* NowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B946E14A88221A04728B581 /* NowPlaying.swift */; };
 		0311FAC43A0D125F5888CB4D /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAB7034B466503BCE33E95A1 /* KeychainStore.swift */; };
 		0316A7660480E2D35A909302 /* WrapLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 087463C93897C7B0140D89E7 /* WrapLayout.swift */; };
+		03FF8CA9E870DF16BD466CF8 /* SearchKeyboardFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F0C7BC4F75C30555E3BE020 /* SearchKeyboardFocus.swift */; };
 		04FF303586CDC11804FD9AED /* MareaMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F1F56FBAE5B47C8F09263E /* MareaMotion.swift */; };
 		056906E71EF0BABC3DDF84F4 /* JellyfinServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54122B1375204F29118DED99 /* JellyfinServer.swift */; };
 		05A6141D001B905D26129D8B /* ImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D969DEC8BCB5D66E75AF00D2 /* ImageView.swift */; };
@@ -81,6 +82,7 @@
 		229BEE17CC6D659F4D19E4A2 /* Feature-tvOS.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A9627EED1BAD19BE4D412F23 /* Feature-tvOS.framework */; };
 		22E78D8FFAB72E483AD4B4F5 /* SubtitleSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD8C3C0F1C8346A94B99DDA /* SubtitleSelection.swift */; };
 		23C5C2CFFFFE0FBF537D29C2 /* TMDBMetadataProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB3A0A16B843E324C3DA2694 /* TMDBMetadataProvider.swift */; };
+		23C78BC07EC6D3859D1039FB /* SearchKeyboardFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F0C7BC4F75C30555E3BE020 /* SearchKeyboardFocus.swift */; };
 		24CE0331C0BF838B5D716E97 /* MacAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB1633FC2CF06CB0CBF1BD61 /* MacAppearance.swift */; };
 		25BC461F2AF0E183B5AE0F5F /* ProfileSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2BCC4BD3CAE87FA45C3398 /* ProfileSettingsView.swift */; };
 		25C8987EF7A40F139D58DD11 /* PiPHandoffPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0CB53C40E7A1184874167E /* PiPHandoffPolicy.swift */; };
@@ -397,6 +399,7 @@
 		9C349B9B7CF1578FF5B4FABC /* PlaybackInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF44E1A84B76AB6E359404F9 /* PlaybackInfo.swift */; };
 		9D6E731225AEB9B101397802 /* Gzip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 604B8ECB4FE262927E7D2DBA /* Gzip.swift */; };
 		9E5DDE166D5BB74164021B4D /* SearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D150E40E2CA61714BB72C24F /* SearchView.swift */; };
+		9E8E2780CB427768C4DB12E2 /* SearchKeyboardFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F0C7BC4F75C30555E3BE020 /* SearchKeyboardFocus.swift */; };
 		9EF8C71E9219B3FD3E5D76FD /* NowPlaying.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B946E14A88221A04728B581 /* NowPlaying.swift */; };
 		9F21C617302AD2A28F2D1969 /* JellyfinUser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1299D0FC3ECE91B5827C8AAD /* JellyfinUser.swift */; };
 		9F470FAFF426C5271E17AFFD /* LanguagePreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AED9E47165C3D3A03CA2FA1 /* LanguagePreferences.swift */; };
@@ -471,6 +474,7 @@
 		BD3F6491341E67BD7764FFE2 /* CatalogDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A81F9A0889A259BD616996FE /* CatalogDetailView.swift */; };
 		BDF56A5878CEEF798A64F541 /* CatalogRecommender.swift in Sources */ = {isa = PBXBuildFile; fileRef = 795E1D455A04697AC05EAE12 /* CatalogRecommender.swift */; };
 		BEA74DC781B19FE9E985DBBD /* AirPlayRouteState.swift in Sources */ = {isa = PBXBuildFile; fileRef = F51A886EEBA41B779079A5E7 /* AirPlayRouteState.swift */; };
+		BF5D6EFD64521866401ADFF4 /* SearchKeyboardFocus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F0C7BC4F75C30555E3BE020 /* SearchKeyboardFocus.swift */; };
 		BFFE664027915CD4A28924AE /* PlaybackDeviceProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00193F5C845E2D76D677171B /* PlaybackDeviceProfile.swift */; };
 		C069456CC7D3972A2DBA758B /* DownloadOptionsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05553AC038CAEC8B285F5923 /* DownloadOptionsSheet.swift */; };
 		C1010C5FEE0991C549410EA9 /* AdaptiveColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822468488001FD86C270A839 /* AdaptiveColor.swift */; };
@@ -1100,6 +1104,7 @@
 		0C9F5C725FAFDEFC11645DC9 /* HandoffCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandoffCenter.swift; sourceTree = "<group>"; };
 		0E09D9D578A796EDBDF3CAB3 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		0E1736573B5EC3AC5FB9B075 /* JellyfinSegmentClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinSegmentClient.swift; sourceTree = "<group>"; };
+		0F0C7BC4F75C30555E3BE020 /* SearchKeyboardFocus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchKeyboardFocus.swift; sourceTree = "<group>"; };
 		0F734B1401D9FD0BC14D69A3 /* Feature-macOS.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = "Feature-macOS.framework"; sourceTree = BUILT_PRODUCTS_DIR; };
 		1110A28323E1E010AC541C51 /* ProgressBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressBarView.swift; sourceTree = "<group>"; };
 		1291B2AB055CB771BDDC5DA5 /* JellyfinArtwork.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinArtwork.swift; sourceTree = "<group>"; };
@@ -1491,6 +1496,7 @@
 				CB62174F75826768421F5928 /* ResumeCardView.swift */,
 				38D9C6E2078ECBAFC3312333 /* RowSection.swift */,
 				F773E7B7A02CB47E5085C0B5 /* ScrollOffsetKey.swift */,
+				0F0C7BC4F75C30555E3BE020 /* SearchKeyboardFocus.swift */,
 				E54B3E1A9A057B9D8B2D3E78 /* SkeletonView.swift */,
 				087463C93897C7B0140D89E7 /* WrapLayout.swift */,
 			);
@@ -2539,6 +2545,7 @@
 				F2F76D5498E83096AC2DFED0 /* RowSection.swift in Sources */,
 				337DF721AC0A3097E5374B59 /* SavedView.swift in Sources */,
 				3C289D1634318B0E4FE8982D /* ScrollOffsetKey.swift in Sources */,
+				9E8E2780CB427768C4DB12E2 /* SearchKeyboardFocus.swift in Sources */,
 				5D5F2642311899E17781667B /* SearchView.swift in Sources */,
 				747A851EFDBB661AFCD35CA5 /* SettingsView.swift in Sources */,
 				5C800F4E22FC67146816AFE8 /* SkeletonView.swift in Sources */,
@@ -2740,6 +2747,7 @@
 				15073E7ADB019B19F974C7F6 /* RowSection.swift in Sources */,
 				D564D1EB046522B893FC4E2B /* SavedView.swift in Sources */,
 				2FC87AC508DCC53AA0B2C689 /* ScrollOffsetKey.swift in Sources */,
+				23C78BC07EC6D3859D1039FB /* SearchKeyboardFocus.swift in Sources */,
 				3BD7E3542DDACF09FC3C5F2D /* SearchView.swift in Sources */,
 				571E2F6ABDA5801136E216A9 /* SettingsView.swift in Sources */,
 				FDD15C60AA22A404DAFA880C /* SkeletonView.swift in Sources */,
@@ -2839,6 +2847,7 @@
 				B81BCD379A618CDB87A7FF5D /* RowSection.swift in Sources */,
 				61BF0454F8BEDBAB07066A39 /* SavedView.swift in Sources */,
 				D643136E1D59F04039B73E31 /* ScrollOffsetKey.swift in Sources */,
+				BF5D6EFD64521866401ADFF4 /* SearchKeyboardFocus.swift in Sources */,
 				E2186BFEB1FDFA51EC8E998D /* SearchView.swift in Sources */,
 				39611BDA27AD31F22463642D /* SettingsView.swift in Sources */,
 				EECA21BFA418946114AFFEEF /* SkeletonView.swift in Sources */,
@@ -3141,6 +3150,7 @@
 				5459491D21936B06837A0ADF /* RowSection.swift in Sources */,
 				3A0E95EC0B9C0ED132EEE262 /* SavedView.swift in Sources */,
 				D89694ED8AC7DD48F1CBE53F /* ScrollOffsetKey.swift in Sources */,
+				03FF8CA9E870DF16BD466CF8 /* SearchKeyboardFocus.swift in Sources */,
 				9E5DDE166D5BB74164021B4D /* SearchView.swift in Sources */,
 				7CDD94D99679B6573E08D673 /* SettingsView.swift in Sources */,
 				74E94FD3FB19FA5786FA161E /* SkeletonView.swift in Sources */,

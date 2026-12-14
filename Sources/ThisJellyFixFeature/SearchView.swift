@@ -131,8 +131,8 @@ struct SearchView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            // Native search field: focus/keyboard follow the system, so the
-            // tab never opens the keyboard by itself.
+            // Native search field: focus/keyboard follow the system, except
+            // when the user double-taps the search entry (see below).
             .searchable(text: $query, prompt: "Buscar películas, series…")
             .searchScopes($scope) {
                 Text("Todo").tag(SearchScope.all)
@@ -141,6 +141,7 @@ struct SearchView: View {
                     Text("Catálogo").tag(SearchScope.catalog)
                 }
             }
+            .searchKeyboardFocus()
             .navigationDestination(for: JellyfinMediaItem.self) { item in
                 DetailView(
                     item: item,

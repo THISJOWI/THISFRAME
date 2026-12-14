@@ -8,6 +8,9 @@ import SwiftUI
 /// iOS 26+ keeps the native TabView (with `role: .search`) instead.
 struct FloatingTabBar: View {
     @Binding var selection: MareaTab
+    /// Timestamp of the last search tap, for double-tap detection.
+    @State private var lastSearchTap: Date?
+    private let doubleTapInterval: TimeInterval = 0.45
 
     /// The capsule that moves from one tab to the next.
     @Namespace private var tabNamespace
@@ -72,7 +75,20 @@ struct FloatingTabBar: View {
 
     private var searchButton: some View {
         Button {
-            selection = .search
+            let now = Date()
+            let isSecondTap = selection == .search
+                && lastSearchTap.map { now.timeIntervalSince($0) <= doubleTapInterval } == true
+            if isSecondTap {
+                // Double tap on the already-active search tab: focus the field
+                // and raise the keyboard without any extra interaction.
+                SearchFocusCenter.shared.request()
+                lastSearchTap = nil
+            } else {
+                lastSearchTap = now
+            }
+            if selection != .search {
+                selection = .search
+            }
         } label: {
             VStack(spacing: 2) {
                 Image(systemName: "magnifyingglass")

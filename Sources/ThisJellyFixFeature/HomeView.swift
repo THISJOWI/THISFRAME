@@ -51,6 +51,11 @@ struct HomeView: View {
                 }
                 #endif
         }
+        // The Home ScrollView draws its artwork edge-to-edge, but the
+        // NavigationStack otherwise keeps its content below the top safe area.
+        // Ignore that inset at the stack level as well so the Hero's image and
+        // scrim fill the region behind the status bar.
+        .ignoresSafeArea(.container, edges: .top)
         .toolbar(.hidden, for: .navigationBar)
         // Publish a Handoff activity so the user can continue browsing on
         // another Apple device. YIELDS while playback owns Handoff (two
@@ -140,6 +145,14 @@ struct HomeView: View {
                 Section("Buscar") {
                     Label(MareaTab.search.label, systemImage: MareaTab.search.icon)
                         .tag(MareaTab.search)
+                        // First tap selects search; a second tap focuses the
+                        // field and raises the keyboard, matching the iOS tab.
+                        .simultaneousGesture(
+                            TapGesture(count: 2).onEnded {
+                                guard selectedTab == .search else { return }
+                                SearchFocusCenter.shared.request()
+                            }
+                        )
                 }
 
                 Section("Cuenta") {
