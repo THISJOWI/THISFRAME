@@ -62,6 +62,9 @@ struct DetailView: View {
     @State private var isSavingPlayed = false
     @State private var userActionError: String?
     @State private var videoChips: [VideoChip] = []
+    /// Cast and crew of the title (Jellyfin people: actors, seiyus,
+    /// producers…). Best effort: an empty array simply hides the row.
+    @State private var credits: [CreditPerson] = []
     /// Bumped by the episodes button; the `ScrollViewReader` watches it because
     /// `ScrollViewProxy` can't be stored across the toolbar.
     @State private var scrollToEpisodesToken = 0
@@ -288,6 +291,8 @@ struct DetailView: View {
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
                                 }
+
+                                CreditsRowView(title: "Reparto", people: credits)
 
                                 if detail.type == "Series" {
                                     episodesSection
@@ -1175,6 +1180,10 @@ struct DetailView: View {
                 await loadSeasons()
             }
 
+            // Cast and crew (actors, seiyus, producers…). Best effort: a
+            // failure must not hide the detail.
+            credits = await loadCredits()
+
             if let info = try? await playbackInfo,
                let source = info.mediaSources.first {
                 videoChips = VideoInfoChips.chips(from: source)
@@ -1182,6 +1191,20 @@ struct DetailView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// People of the title, normalized for `CreditsRowView`. Jellyfin keeps
+    /// seiyus as actors with their character and everyone else by person type
+    /// (Producer, Director, Writer…), so the row can show the whole crew.
+    private func loadCredits() async -> [CreditPerson] {
+        let client = JellyfinLibraryClient()
+        guard let people = try? await client.fetchPeople(
+            userId: userId,
+            serverURL: serverURL,
+            token: token,
+            itemId: item.id
+        ) else { return [] }
+        return people.map { $0.credit(serverURL: serverURL) }
     }
 
     private func loadSeasons() async {
