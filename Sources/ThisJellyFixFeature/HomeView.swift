@@ -157,10 +157,10 @@ struct HomeView: View {
                     sidebarLabel(.search)
                         .tag(MareaTab.search)
                         // First tap selects search; a second tap focuses the
-                        // field and raises the keyboard, matching the iOS tab.
+                        // field. No selection guard: on a double-click the
+                        // List may not have committed the selection yet.
                         .simultaneousGesture(
                             TapGesture(count: 2).onEnded {
-                                guard selectedTab == .search else { return }
                                 SearchFocusCenter.shared.request()
                             }
                         )

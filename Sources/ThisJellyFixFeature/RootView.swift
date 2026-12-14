@@ -476,6 +476,11 @@ public struct ThisFrameRootView: View {
             // iPad: the same tabs become a sidebar when the width allows,
             // instead of stretching the phone layout. iPhone keeps the bar.
             .tabViewStyle(.sidebarAdaptable)
+            // The native search tab does not expose a second tap, so on
+            // iOS 26 the field takes focus as soon as search opens.
+            .onChange(of: selectedTab) { _, tab in
+                if tab == .search { SearchFocusCenter.shared.request() }
+            }
         } else {
             // iOS 17–25: hide the native bar and float our glass pill instead
             // (Netflix-style). Tab selection and swipe still work — only the

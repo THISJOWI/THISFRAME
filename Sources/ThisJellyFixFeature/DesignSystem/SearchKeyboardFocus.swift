@@ -33,6 +33,7 @@ final class SearchFocusCenter {
 /// system search field using the platform's first-responder API.
 struct SearchKeyboardFocusModifier: ViewModifier {
     @State private var handledRequest: UUID?
+    @State private var retryTask: Task<Void, Never>?
 
     func body(content: Content) -> some View {
         content
@@ -40,50 +41,65 @@ struct SearchKeyboardFocusModifier: ViewModifier {
             // only a NEW request moves focus, so SwiftUI re-renders cannot
             // dismiss the keyboard a frame after it opened.
             .onChange(of: SearchFocusCenter.shared.requestID) { _, requestID in
-                guard requestID != handledRequest else { return }
-                handledRequest = requestID
-                focusNativeSearchField()
+                consume(requestID)
+            }
+            .onAppear {
+                // A request can land while the screen is still mounting (the
+                // first tap opens the tab, the second one asks for focus):
+                // onChange would never fire for a value set before we existed.
+                consume(SearchFocusCenter.shared.requestID)
             }
     }
 
-    private func focusNativeSearchField() {
+    private func consume(_ requestID: UUID) {
+        guard requestID != handledRequest else { return }
+        handledRequest = requestID
+        // The native field may take a beat to exist after the tab appears:
+        // retry a few times instead of giving up after one run loop turn.
+        retryTask?.cancel()
+        retryTask = Task { @MainActor in
+            for delay in [0, 100, 250, 500] {
+                if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
+                if focusNativeSearchField() { return }
+            }
+        }
+    }
+
+    @discardableResult
+    private func focusNativeSearchField() -> Bool {
         #if canImport(UIKit) && !os(macOS)
-        // UIKit: wait one run loop turn so SwiftUI has installed the
-        // UISearchBar for `.searchable` before asking it to be first responder.
-        DispatchQueue.main.async {
-            guard let window = UIApplication.shared.connectedScenes
+        guard let window = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .flatMap(\.windows)
+            .first(where: { $0.isKeyWindow })
+            ?? UIApplication.shared.connectedScenes
                 .compactMap({ $0 as? UIWindowScene })
                 .flatMap(\.windows)
-                .first(where: { $0.isKeyWindow })
-                ?? UIApplication.shared.connectedScenes
-                    .compactMap({ $0 as? UIWindowScene })
-                    .flatMap(\.windows)
-                    .first
-            else { return }
+                .first
+        else { return false }
 
-            #if os(iOS) || os(visionOS)
-            if let searchBar = Self.firstSearchBar(in: window) {
-                // `UISearchBar.searchTextField` is public API since iOS 13.
-                searchBar.searchTextField.becomeFirstResponder()
-                return
-            }
-            #endif
-            // tvOS/visionOS: the system search field is a plain text field
-            // rather than a UISearchBar (UISearchBar is unavailable on tvOS).
-            if let textField = Self.firstTextField(in: window) {
-                textField.becomeFirstResponder()
-            }
+        #if os(iOS) || os(visionOS)
+        if let searchBar = Self.firstSearchBar(in: window) {
+            // `UISearchBar.searchTextField` is public API since iOS 13.
+            return searchBar.searchTextField.becomeFirstResponder()
         }
+        #endif
+        // tvOS/visionOS: the system search field is a plain text field
+        // rather than a UISearchBar (UISearchBar is unavailable on tvOS).
+        if let textField = Self.firstTextField(in: window) {
+            return textField.becomeFirstResponder()
+        }
+        return false
         #elseif canImport(AppKit)
-        DispatchQueue.main.async {
-            guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isKeyWindow }) else { return }
-            // SwiftUI puts the `.searchable` field in the toolbar, which is a
-            // sibling of contentView under the window's theme frame. Starting
-            // from the content view's superview finds both.
-            let root = window.contentView?.superview ?? window.contentView
-            guard let field = Self.firstSearchField(in: root) else { return }
-            window.makeFirstResponder(field)
-        }
+        guard let window = NSApp.keyWindow ?? NSApp.windows.first(where: { $0.isKeyWindow }) else { return false }
+        // SwiftUI puts the `.searchable` field in the toolbar, which is a
+        // sibling of contentView under the window's theme frame. Starting
+        // from the content view's superview finds both.
+        let root = window.contentView?.superview ?? window.contentView
+        guard let field = Self.firstSearchField(in: root) else { return false }
+        return window.makeFirstResponder(field)
+        #else
+        return false
         #endif
     }
 
