@@ -297,7 +297,7 @@ struct HomeView: View {
         #if os(iOS) || os(macOS)
         let picks = LibraryRecommender.recommend(from: libraryModel.allItems)
         #endif
-        let base = ScrollView {
+        let scroll = ScrollView {
             ZStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: MareaTheme.Spacing.lg) {
                     // E4: dead token — the retry button can never succeed, so the
@@ -436,29 +436,44 @@ struct HomeView: View {
                 }
             }
         }
-        .coordinateSpace(name: Self.scrollSpace)
-        .onPreferenceChange(ScrollOffsetKey.self) { value in
-            let overscroll = max(0, value)
-            if overscroll == 0, heroOverscroll > 0 {
-                // Back at rest: finish with a spring instead of a snap.
-                withAnimation(MareaMotion.standard) { heroOverscroll = 0 }
-            } else {
-                // Track the gesture 1:1 while pulling and while the
-                // scroll view's own rubber band returns.
-                heroOverscroll = overscroll
-            }
+        let monitoredScroll: AnyView
+        if #available(iOS 18, macOS 15, tvOS 18, visionOS 2, *) {
+            // Read the native rubber-band offset directly. Preference frames
+            // can stay pinned to the scroll content's layout origin while the
+            // rendered content is being stretched, which leaves a black gap.
+            monitoredScroll = AnyView(
+                scroll
+                    .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                        max(0, geometry.contentInsets.top - geometry.contentOffset.y)
+                    } action: { _, pull in
+                        updateHeroOverscroll(pull)
+                    }
+                    // The stretched Hero intentionally draws past the scroll
+                    // viewport. Keep that bleed limited to the active pull.
+                    .scrollClipDisabled(heroOverscroll > 0)
+            )
+        } else {
+            monitoredScroll = AnyView(
+                scroll
+                    .coordinateSpace(name: Self.scrollSpace)
+                    .onPreferenceChange(ScrollOffsetKey.self) { value in
+                        updateHeroOverscroll(value)
+                    }
+                    .scrollClipDisabled(heroOverscroll > 0)
+            )
         }
-        .background(MareaTheme.Colors.background)
-        // The pull gesture is gone on purpose: freshness is automatic on
-        // appear and the header button is the explicit fallback.
-        .onAppear {
-            Task {
-                await libraryModel.refreshIfStale()
-                // Refresh resume whenever Home reappears (tab switch, pop back
-                // from DetailView) so "Estás viendo" is never stale.
-                await libraryModel.refreshResume()
+        let base = monitoredScroll
+            .background(MareaTheme.Colors.background)
+            // The pull gesture is gone on purpose: freshness is automatic on
+            // appear and the header button is the explicit fallback.
+            .onAppear {
+                Task {
+                    await libraryModel.refreshIfStale()
+                    // Refresh resume whenever Home reappears (tab switch, pop back
+                    // from DetailView) so "Estás viendo" is never stale.
+                    await libraryModel.refreshResume()
+                }
             }
-        }
 
         #if os(macOS)
         return base.overlay {
@@ -512,14 +527,14 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
                     Text("This")
-                        .font(.title2.bold())
+                        .font(.title.bold())
                         .foregroundStyle(onArtwork ? Color.white : Color.primary)
                     Text("Frame")
-                        .font(.title2.bold())
+                        .font(.title.bold())
                         .foregroundStyle(MareaTheme.Colors.crimsonFrame)
                 }
                 Text("Inicio")
-                    .font(.subheadline.weight(.medium))
+                    .font(.headline)
                     .foregroundStyle(onArtwork ? Color.white.opacity(0.68) : Color.secondary)
             }
             #endif
@@ -671,6 +686,19 @@ struct HomeView: View {
     /// with a "Reproducir" CTA that resumes playback directly.
     /// Player dismissed: back to this screen, then refresh progress rows
     /// once the reportStopped request has had time to land.
+    private func updateHeroOverscroll(_ value: CGFloat) {
+        let pull = max(0, value)
+        if pull == 0, heroOverscroll > 0 {
+            // Let the composition settle back with the same spring as the
+            // platform's rubber band.
+            withAnimation(MareaMotion.standard) { heroOverscroll = 0 }
+        } else {
+            // Follow the live pull directly; the hero applies its own bounded
+            // visual response so large drags remain controlled.
+            heroOverscroll = pull
+        }
+    }
+
     private func closeDirectPlayer() {
         directItem = nil
         Task {
