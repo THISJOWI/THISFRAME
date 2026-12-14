@@ -567,45 +567,46 @@ struct DetailView: View {
     /// hairline progress bar inside the capsule, so resuming is obvious
     /// without changing what the button actually does.
     private func heroPrimaryButton(detail: JellyfinItemDetail) -> some View {
-        Button {
-            if detail.type == "Series" {
+        let isSeries = detail.type == "Series"
+        return Button {
+            if isSeries {
                 continueSeries()
             } else {
                 Task { await playMovie(detail) }
             }
         } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: isSeries ? 8 : 12) {
                 ZStack {
                     Circle()
                         .fill(.white.opacity(0.18))
-                        .frame(width: 36, height: 36)
+                        .frame(width: isSeries ? 28 : 36, height: isSeries ? 28 : 36)
                     if isPreparingPlayback {
                         ProgressView()
                             .controlSize(.small)
                             .tint(.white)
                     } else {
                         Image(systemName: heroPrimaryIcon(detail: detail))
-                            .font(.system(size: 14, weight: .bold))
+                            .font(.system(size: isSeries ? 12 : 14, weight: .bold))
                             .foregroundStyle(.white)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(isPreparingPlayback ? "Preparando…" : heroPrimaryLabel(detail: detail))
-                        .font(.headline)
+                        .font(isSeries ? .subheadline.weight(.semibold) : .headline)
                     if !isPreparingPlayback, let line = heroPrimaryDetailLine(detail: detail) {
                         Text(line)
-                            .font(.caption.weight(.medium))
+                            .font(isSeries ? .caption2.weight(.medium) : .caption.weight(.medium))
                             .foregroundStyle(.white.opacity(0.82))
                             .lineLimit(1)
                     }
                 }
             }
             .foregroundStyle(.white)
-            .padding(.leading, 8)
-            .padding(.trailing, 18)
-            .padding(.vertical, 7)
-            .frame(minWidth: 170, minHeight: 52)
+            .padding(.leading, isSeries ? 6 : 8)
+            .padding(.trailing, isSeries ? 14 : 18)
+            .padding(.vertical, isSeries ? 5 : 7)
+            .frame(minWidth: isSeries ? 130 : 170, minHeight: isSeries ? 42 : 52)
             .background(MareaTheme.Colors.accent, in: Capsule())
             .overlay(alignment: .bottomLeading) {
                 if let fraction = heroProgressFraction(detail: detail) {
@@ -660,20 +661,25 @@ struct DetailView: View {
             if let resume = episode.resumePositionSeconds, resume > 0 {
                 return "Reanuda \(episode.episodeLabel) desde donde lo dejaste"
             }
-            return "Reproduce \(episode.episodeLabel)"
+            return isSeriesStarted
+                ? "Continúa con \(episode.episodeLabel)"
+                : "Empieza \(episode.episodeLabel)"
         }
         if detail.type == "Series" { return "Muestra los episodios de la serie" }
         return detail.resumePositionSeconds != nil ? "Reanuda la reproducción" : "Inicia la reproducción"
     }
 
+    /// A series counts as started once any episode is watched or in progress
+    /// (or the server reports a resume position for the series itself).
+    private var isSeriesStarted: Bool {
+        if let resume = detail?.resumePositionSeconds, resume > 0 { return true }
+        return episodes.contains { $0.isPlayed || ($0.resumePositionSeconds ?? 0) > 0 }
+    }
+
     private func heroPrimaryLabel(detail: JellyfinItemDetail) -> String {
         if detail.type == "Series" {
-            guard let episode = preferredEpisode else { return "Ver episodios" }
-            // PX-06: name the episode in the CTA so "Continuar" is never
-            // ambiguous on a long series.
-            return episode.resumePositionSeconds != nil
-                ? "Continuar \(episode.episodeLabel)"
-                : "Reproducir \(episode.episodeLabel)"
+            guard preferredEpisode != nil else { return "Ver episodios" }
+            return isSeriesStarted ? "Continuar" : "Empezar"
         }
         return detail.resumePositionSeconds != nil ? "Continuar" : "Reproducir"
     }
