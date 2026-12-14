@@ -448,9 +448,6 @@ struct HomeView: View {
                     } action: { _, pull in
                         updateHeroOverscroll(pull)
                     }
-                    // The stretched Hero intentionally draws past the scroll
-                    // viewport. Keep that bleed limited to the active pull.
-                    .scrollClipDisabled(heroOverscroll > 0)
             )
         } else {
             monitoredScroll = AnyView(
@@ -459,7 +456,6 @@ struct HomeView: View {
                     .onPreferenceChange(ScrollOffsetKey.self) { value in
                         updateHeroOverscroll(value)
                     }
-                    .scrollClipDisabled(heroOverscroll > 0)
             )
         }
         let base = monitoredScroll

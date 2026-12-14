@@ -17,6 +17,8 @@ struct DetailView: View {
     /// otherwise be re-applied to a DIFFERENT destination on identity churn).
     var onHandoffConsumed: (() -> Void)? = nil
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     @State private var detail: JellyfinItemDetail?
     @State private var isLoading = true
     @State private var errorMessage: String?
@@ -473,9 +475,18 @@ struct DetailView: View {
     // MARK: - Hero
 
     private func hero(detail: JellyfinItemDetail) -> some View {
-        GeometryReader { proxy in
+        let pull = detail.type == "Series" && !reduceMotion
+            ? min(overscroll, 220)
+            : 0
+        let expandedHeroHeight = heroHeight + pull * 0.6
+
+        return GeometryReader { proxy in
             ZStack(alignment: .bottomLeading) {
-                backdropImage(detail: detail, width: proxy.size.width)
+                backdropImage(
+                    detail: detail,
+                    width: proxy.size.width,
+                    height: expandedHeroHeight
+                )
 
                 // Bottom scrim keeps the title and actions readable on light
                 // artwork and melts the image into the content below. The last
@@ -536,10 +547,10 @@ struct DetailView: View {
                 .padding(.bottom, 26)
                 .frame(maxWidth: 760, alignment: .leading)
             }
-            .frame(width: proxy.size.width, height: heroHeight)
+            .frame(width: proxy.size.width, height: expandedHeroHeight)
             .clipped()
         }
-        .frame(height: heroHeight)
+        .frame(height: expandedHeroHeight)
     }
 
     /// Primary hero action: a single, unmistakable capsule. When there is
@@ -702,7 +713,7 @@ struct DetailView: View {
     }
 
     @ViewBuilder
-    private func backdropImage(detail: JellyfinItemDetail, width: CGFloat) -> some View {
+    private func backdropImage(detail: JellyfinItemDetail, width: CGFloat, height: CGFloat) -> some View {
         if detail.hasBackdrop {
             let url = serverURL
                 .appendingPathComponent("Items/\(detail.id)/Images/Backdrop")
@@ -718,7 +729,7 @@ struct DetailView: View {
                 height: 0,
                 fallbackURL: posterURL(for: detail)
             )
-            .frame(width: width, height: heroHeight, alignment: .top)
+            .frame(width: width, height: height, alignment: .top)
             .clipped()
             .overlay(
                 // Top scrim: legibility for the navigation bar and toolbar pill
@@ -737,7 +748,7 @@ struct DetailView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
             }
-            .frame(width: width, height: heroHeight)
+            .frame(width: width, height: height)
         }
     }
 

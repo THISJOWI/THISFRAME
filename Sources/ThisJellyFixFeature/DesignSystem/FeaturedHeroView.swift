@@ -48,20 +48,6 @@ struct FeaturedHeroView<Header: View>: View {
         heroHeight + effectiveOverscroll * 0.6
     }
 
-    /// Pull the enlarged composition upward by the same amount it grows. This
-    /// keeps its lower edge near the original position while the artwork
-    /// progressively fills the exposed area above the scroll viewport.
-    private var expansionLift: CGFloat {
-        effectiveOverscroll * 0.6
-    }
-
-    /// A restrained scale adds depth while the height carries most of the
-    /// expansion. Keeping these effects balanced avoids magnifying the copy
-    /// and controls independently from the artwork.
-    private var expandedScale: CGFloat {
-        1 + effectiveOverscroll * 0.00035
-    }
-
     var body: some View {
         if !items.isEmpty {
             ZStack(alignment: .bottom) {
@@ -115,13 +101,11 @@ struct FeaturedHeroView<Header: View>: View {
                 }
             }
             .frame(height: expandedHeight)
-            .scaleEffect(expandedScale, anchor: .top)
             // The parent home scroll view already extends under the iOS
             // status bar. Letting this nested hero ignore the safe area too
             // expands its artwork beyond its own bounds during vertical
             // scrolling, exposing the image's edge/backside.
             .clipped()
-            .offset(y: -expansionLift)
             .onAppear {
                 if selectedID == nil { selectedID = items.first?.id }
             }
