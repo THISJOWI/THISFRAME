@@ -48,6 +48,13 @@ struct FeaturedHeroView<Header: View>: View {
         heroHeight + effectiveOverscroll * 0.6
     }
 
+    /// Pull the enlarged composition upward by the same amount it grows. This
+    /// keeps its lower edge near the original position while the artwork
+    /// progressively fills the exposed area above the scroll viewport.
+    private var expansionLift: CGFloat {
+        effectiveOverscroll * 0.6
+    }
+
     /// A restrained scale adds depth while the height carries most of the
     /// expansion. Keeping these effects balanced avoids magnifying the copy
     /// and controls independently from the artwork.
@@ -114,6 +121,7 @@ struct FeaturedHeroView<Header: View>: View {
             // expands its artwork beyond its own bounds during vertical
             // scrolling, exposing the image's edge/backside.
             .clipped()
+            .offset(y: -expansionLift)
             .onAppear {
                 if selectedID == nil { selectedID = items.first?.id }
             }
