@@ -481,14 +481,14 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
                     Text("This")
-                        .font(.title3.bold())
+                        .font(.title2.bold())
                         .foregroundStyle(onArtwork ? Color.white : Color.primary)
                     Text("Frame")
-                        .font(.title3.bold())
+                        .font(.title2.bold())
                         .foregroundStyle(MareaTheme.Colors.crimsonFrame)
                 }
                 Text("Inicio")
-                    .font(.caption)
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(onArtwork ? Color.white.opacity(0.68) : Color.secondary)
             }
             #endif
