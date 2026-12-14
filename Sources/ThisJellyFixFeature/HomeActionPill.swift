@@ -27,7 +27,7 @@ struct HomeActionPill: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 2) {
             #if os(iOS)
             Button {
                 showCastPicker = true
@@ -35,9 +35,9 @@ struct HomeActionPill: View {
                 ZStack(alignment: .bottomTrailing) {
                     CastIcon()
                         .foregroundStyle(MareaTheme.Colors.crimsonFrame)
-                        .frame(width: 28, height: 21)
+                        .frame(width: 30, height: 23)
                         .overlay(CastIcon().stroke(MareaTheme.Colors.crimsonFrame, style: StrokeStyle(lineWidth: 2, lineCap: .round)))
-                        .frame(width: 38, height: 38)
+                        .frame(width: 32, height: 32)
                     if cast.manager.state.isConnected {
                         Circle()
                             .fill(MareaTheme.Colors.accent)
@@ -66,7 +66,7 @@ struct HomeActionPill: View {
                 ZStack {
                     Circle()
                         .fill(MareaTheme.Colors.accent.opacity(0.2))
-                        .frame(width: 30, height: 30)
+                        .frame(width: 32, height: 32)
                     AsyncImage(url: avatarURL) { phase in
                         switch phase {
                         case .success(let image):
@@ -76,19 +76,19 @@ struct HomeActionPill: View {
                         default:
                             if !userName.isEmpty {
                                 Text(String(userName.prefix(1)).uppercased())
-                                    .font(.caption2.bold())
+                                    .font(.caption.bold())
                                     .foregroundStyle(MareaTheme.Colors.accentText)
                             } else {
                                 Image(systemName: "person.fill")
-                                    .font(.system(size: 13))
+                                    .font(.system(size: 14))
                                     .foregroundStyle(MareaTheme.Colors.accent)
                             }
                         }
                     }
-                    .frame(width: 30, height: 30)
+                    .frame(width: 32, height: 32)
                     .clipShape(Circle())
                 }
-                .frame(width: 38, height: 38)
+                .frame(width: 32, height: 32)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Perfil de \(userName)")
@@ -107,8 +107,8 @@ struct HomeActionPill: View {
                 #endif
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
         .pillGlassBackground()
     }
 }
