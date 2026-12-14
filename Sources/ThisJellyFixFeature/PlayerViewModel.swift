@@ -1297,20 +1297,20 @@ final class PlayerViewModel {
             refreshSubtitleTimer()
             return
         }
-        if track.isExternal {
+        if track.usesOverlay {
             // Sidecar subtitle files are not part of AVPlayer's media item.
             await engine.selectSubtitleTrack(index: -1)
             selectedExternalSubIndex = externalSubs.firstIndex { $0.track.id == track.id }
         } else {
             selectedExternalSubIndex = nil
             subtitleText = nil
-            await engine.selectSubtitleTrack(index: track.id)
+            await engine.selectSubtitleTrack(index: track.engineIndex ?? track.id)
         }
         selectedSubtitleTrackIndex = track.id
         updateSubtitleText()
         refreshSubtitleTimer()
         #if os(iOS)
-        if track.isExternal, PipCoordinator.shared.isWindowActive {
+        if track.usesOverlay, PipCoordinator.shared.isWindowActive {
             applyPiPSubtitleMode(active: true)
         }
         #endif
@@ -1800,8 +1800,7 @@ final class PlayerViewModel {
         let subStreams = serverMediaStreams.filter { $0.type == "Subtitle" }
         if let streamIdx = SubtitleSelection.bestStreamIndex(in: subStreams, preferred: preferred) {
             let pickedStream = subStreams[streamIdx]
-            if pickedStream.isExternal == true,
-               let serverIndex = pickedStream.index,
+            if let serverIndex = pickedStream.index,
                let overlayIdx = externalSubServerIndices.firstIndex(where: { $0 == serverIndex }) {
                 return externalSubs[overlayIdx].track
             }
@@ -1841,13 +1840,30 @@ final class PlayerViewModel {
 
         // Bitmap (PGS/VobSub/DVB): sin texto convertible a SRT; fuera del
         // overlay y con la nativa permanentemente apagada en fullscreen.
+        // AVFoundation and Jellyfin have separate index spaces. Pair native
+        // options to server metadata by language, consuming each server row
+        // once; this preserves same-language forced/SDH variants as fallback
+        // rows when AVPlayer exposes fewer options than Jellyfin reports.
+        var representedServerIndices = Set<Int>()
+        for native in nativeSubtitleTracks {
+            guard let language = native.language,
+                  let match = serverMediaStreams.first(where: { stream in
+                      stream.type == "Subtitle"
+                          && stream.isExternal != true
+                          && !representedServerIndices.contains(stream.index ?? -1)
+                          && LanguagePreferences.matches(preferred: language, trackLanguage: stream.language)
+                  }), let index = match.index else { continue }
+            representedServerIndices.insert(index)
+        }
         let candidates = serverMediaStreams.filter { stream in
-            guard stream.type == "Subtitle", stream.isExternal != false else { return false }
+            guard stream.type == "Subtitle" else { return false }
             return !PlaybackStreamPicker.bitmapCodecs.contains((stream.codec ?? "").lowercased())
+                && (stream.isExternal == true || !representedServerIndices.contains(stream.index ?? -1))
         }
         guard !candidates.isEmpty else {
             // No text tracks to fetch: settle so the poll can stop.
             externalSubsLoaded = true
+            refreshUnavailableSubtitleTracks()
             TJFLog("extSubs: server declares none")
             return
         }
@@ -1976,10 +1992,12 @@ final class PlayerViewModel {
             name: display.title,
             language: stream.language,
             languageName: captionParts.isEmpty ? nil : captionParts.joined(separator: " · "),
-            isExternal: true,
+            isExternal: stream.isExternal == true,
             isForced: stream.isForced == true,
             isHearingImpaired: stream.isHearingImpaired == true,
-            isDefault: stream.isDefault == true
+            isDefault: stream.isDefault == true,
+            usesOverlay: true,
+            serverIndex: stream.index
         )
         externalSubs.append((track: track, cues: cues))
         externalSubServerIndices.append(stream.index)
@@ -2034,7 +2052,7 @@ final class PlayerViewModel {
     func refreshUnavailableSubtitleTracks() {
         let loaded = Set(externalSubServerIndices.compactMap { $0 })
         unavailableSubtitleTracks = Self.classifyUnservedSubtitles(
-            serverStreams: serverMediaStreams.filter { $0.type == "Subtitle" && $0.isExternal == true },
+            serverStreams: serverMediaStreams.filter { $0.type == "Subtitle" },
             loadedServerIndices: loaded,
             failedServerIndices: failedSubtitleServerIndices
         )
@@ -2374,7 +2392,8 @@ final class PlayerViewModel {
                 name: display.title,
                 language: stream.language,
                 languageName: display.caption,
-                isExternal: true
+                isExternal: true,
+                usesOverlay: true
             )
             externalSubs.append((track: track, cues: cues))
             return track
@@ -2672,8 +2691,8 @@ final class PlayerViewModel {
         guard !engineStopped else { return }
         if active {
             engine.setPiPSubtitleMode(active: true, language: pipSubtitleLanguage)
-        } else if let selected = availableSubtitleTracks.first(where: { $0.id == selectedSubtitleTrackIndex }), !selected.isExternal {
-            Task { await engine.selectSubtitleTrack(index: selected.id) }
+        } else if let selected = availableSubtitleTracks.first(where: { $0.id == selectedSubtitleTrackIndex }), !selected.usesOverlay {
+            Task { await engine.selectSubtitleTrack(index: selected.engineIndex ?? selected.id) }
         } else {
             Task { await engine.selectSubtitleTrack(index: -1) }
         }

@@ -305,7 +305,8 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
                 name: option.displayName,
                 language: Self.languageCode(of: option),
                 languageName: nil,
-                isExternal: false
+                isExternal: false,
+                engineIndex: idx
             )
         }
     }

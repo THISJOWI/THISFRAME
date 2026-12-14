@@ -347,10 +347,6 @@ struct PlayerView: View {
         } label: {
             Label("Subtítulos", systemImage: "text.bubble")
         }
-        .disabled(
-            viewModel.availableSubtitleTracks.isEmpty
-                && viewModel.unavailableSubtitleTracks.isEmpty
-        )
 
         #if os(iOS)
         Divider()
@@ -1436,7 +1432,6 @@ private struct ControlsOverlay: View {
                     Button {
                         viewModel.showSubtitlePicker = true
                     } label: { Label("Subtítulos", systemImage: "captions.bubble") }
-                    .disabled(viewModel.availableSubtitleTracks.isEmpty && viewModel.unavailableSubtitleTracks.isEmpty)
                 } label: {
                     Image(systemName: "slider.horizontal.3")
                         .font(.title3)
@@ -1853,10 +1848,6 @@ private struct PlaybackSettingsSheet: View {
                         )
                     }
                     .buttonStyle(.plain)
-                    .disabled(
-                        viewModel.availableSubtitleTracks.isEmpty
-                            && viewModel.unavailableSubtitleTracks.isEmpty
-                    )
                 }
 
                 #if os(iOS)
@@ -2031,6 +2022,16 @@ private struct SubtitlePickerSheet: View {
                     }
                 }
 
+                if viewModel.availableSubtitleTracks.isEmpty
+                    && viewModel.unavailableSubtitleTracks.isEmpty {
+                    ContentUnavailableView(
+                        "No hay subtítulos disponibles",
+                        systemImage: "captions.bubble",
+                        description: Text("Este vídeo no incluye pistas de subtítulos.")
+                    )
+                    .listRowBackground(Color.clear)
+                }
+
                 ForEach(viewModel.availableSubtitleTracks) { track in
                     Button {
                         onSelect(track)
@@ -2039,9 +2040,9 @@ private struct SubtitlePickerSheet: View {
                         HStack {
                             VStack(alignment: .leading) {
                                 Text(track.name)
-                                if let lang = track.languageName ?? track.language {
-                                    Text(lang).font(.caption).foregroundStyle(.secondary)
-                                }
+                                Text(subtitleDetail(track))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
                             }
                             Spacer()
                             if track.id == viewModel.selectedSubtitleTrackIndex {
@@ -2115,6 +2116,17 @@ private struct SubtitlePickerSheet: View {
         .sheet(isPresented: $showSearch) {
             RemoteSubtitleSearchSheet(viewModel: viewModel)
         }
+    }
+
+    private func subtitleDetail(_ track: SubtitleTrack) -> String {
+        var details: [String] = []
+        if let language = track.languageName ?? track.language, !language.isEmpty {
+            details.append(language)
+        }
+        details.append(track.isExternal ? "Externo" : "Integrado")
+        if track.isForced { details.append("Forzados") }
+        if track.isHearingImpaired { details.append("SDH") }
+        return details.joined(separator: " · ")
     }
 }
 

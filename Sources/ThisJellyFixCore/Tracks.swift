@@ -57,6 +57,13 @@ public struct SubtitleTrack: Identifiable, Sendable, Equatable {
     public let isForced: Bool
     public let isHearingImpaired: Bool
     public let isDefault: Bool
+    /// True when the app renders this track from Jellyfin's SRT endpoint.
+    /// This is independent of Jellyfin's `IsExternal` source flag.
+    public let usesOverlay: Bool
+    /// Jellyfin `MediaStream.Index`; never an AVFoundation option index.
+    public let serverIndex: Int?
+    /// AVFoundation option index; nil for server-delivered overlay tracks.
+    public let engineIndex: Int?
 
     public init(
         id: Int,
@@ -66,7 +73,10 @@ public struct SubtitleTrack: Identifiable, Sendable, Equatable {
         isExternal: Bool = false,
         isForced: Bool = false,
         isHearingImpaired: Bool = false,
-        isDefault: Bool = false
+        isDefault: Bool = false,
+        usesOverlay: Bool = false,
+        serverIndex: Int? = nil,
+        engineIndex: Int? = nil
     ) {
         self.id = id
         self.name = name
@@ -76,6 +86,9 @@ public struct SubtitleTrack: Identifiable, Sendable, Equatable {
         self.isForced = isForced
         self.isHearingImpaired = isHearingImpaired
         self.isDefault = isDefault
+        self.usesOverlay = usesOverlay
+        self.serverIndex = serverIndex
+        self.engineIndex = engineIndex
     }
 }
 
