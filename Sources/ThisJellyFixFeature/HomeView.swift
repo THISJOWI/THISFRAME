@@ -128,6 +128,17 @@ struct HomeView: View {
         )
     }
 
+    /// Sidebar row: the label text keeps the native colour, the icon carries
+    /// the app's Crimson Frame identity.
+    private func sidebarLabel(_ tab: MareaTab) -> some View {
+        Label {
+            Text(tab.label)
+        } icon: {
+            Image(systemName: tab.icon)
+                .foregroundStyle(MareaTheme.Colors.crimsonFrame)
+        }
+    }
+
     private var sidebarLayout: some View {
         // macOS: the player is a ZStack sibling inside the DETAIL column, so it
         // can never paint over the sidebar. While it's up the sidebar collapses
@@ -137,13 +148,13 @@ struct HomeView: View {
             List(selection: sidebarSelection) {
                 Section("Biblioteca") {
                     ForEach([MareaTab.home, .explore, .saved], id: \.self) { tab in
-                        Label(tab.label, systemImage: tab.icon)
+                        sidebarLabel(tab)
                             .tag(tab)
                     }
                 }
 
                 Section("Buscar") {
-                    Label(MareaTab.search.label, systemImage: MareaTab.search.icon)
+                    sidebarLabel(.search)
                         .tag(MareaTab.search)
                         // First tap selects search; a second tap focuses the
                         // field and raises the keyboard, matching the iOS tab.
