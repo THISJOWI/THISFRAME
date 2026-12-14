@@ -226,7 +226,7 @@ struct CatalogDetailView: View {
             if item.isInLibrary {
                 heroBadge("En tu biblioteca", icon: "checkmark.seal.fill")
             } else if !(discovery?.hasDownloadService ?? false) {
-                heroBadge("Configura Radarr/Sonarr en Cuenta", icon: "info.circle")
+                heroBadge("Falta configurar el proveedor", icon: "info.circle")
             } else if !hasActiveDownload {
                 Button {
                     Task { await submit(options: nil) }
