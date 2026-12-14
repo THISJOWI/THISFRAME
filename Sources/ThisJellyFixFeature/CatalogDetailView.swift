@@ -20,6 +20,9 @@ struct CatalogDetailView: View {
     /// Cast and crew from TMDB, so catalogue-only titles show the same row
     /// as library ones. Empty when no metadata provider is configured.
     @State private var credits: [CreditPerson] = []
+    /// Transient explanation under the provider info button.
+    @State private var showProviderHint = false
+    @State private var providerHintTask: Task<Void, Never>?
     @State private var overscroll: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -226,7 +229,7 @@ struct CatalogDetailView: View {
             if item.isInLibrary {
                 heroBadge("En tu biblioteca", icon: "checkmark.seal.fill")
             } else if !(discovery?.hasDownloadService ?? false) {
-                heroBadge("Falta configurar el proveedor", icon: "info.circle")
+                providerHint
             } else if !hasActiveDownload {
                 Button {
                     Task { await submit(options: nil) }
@@ -284,6 +287,46 @@ struct CatalogDetailView: View {
             .padding(.vertical, 12)
             .background(.black.opacity(0.3), in: Capsule())
             .overlay(Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.5))
+    }
+
+    /// Info button instead of a permanent label: the reason appears only for
+    /// a moment after tapping, so the hero stays clean.
+    private var providerHint: some View {
+        HStack(spacing: 6) {
+            Button {
+                flashProviderHint()
+            } label: {
+                Image(systemName: "info.circle")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(10)
+                    .background(.black.opacity(0.3), in: Circle())
+                    .overlay(Circle().strokeBorder(.white.opacity(0.24), lineWidth: 0.5))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Por qué no puedo solicitarlo")
+
+            if showProviderHint {
+                Text("Falta configurar el proveedor")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(.black.opacity(0.45), in: Capsule())
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.5))
+                    .transition(.opacity.combined(with: .move(edge: .leading)))
+            }
+        }
+    }
+
+    private func flashProviderHint() {
+        providerHintTask?.cancel()
+        withAnimation(MareaMotion.standard) { showProviderHint = true }
+        providerHintTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(MareaMotion.fade) { showProviderHint = false }
+        }
     }
 
     @ViewBuilder
