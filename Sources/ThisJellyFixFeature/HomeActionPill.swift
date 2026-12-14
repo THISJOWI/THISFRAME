@@ -35,9 +35,9 @@ struct HomeActionPill: View {
                 ZStack(alignment: .bottomTrailing) {
                     CastIcon()
                         .foregroundStyle(MareaTheme.Colors.crimsonFrame)
-                        .frame(width: 24, height: 18)
+                        .frame(width: 28, height: 21)
                         .overlay(CastIcon().stroke(MareaTheme.Colors.crimsonFrame, style: StrokeStyle(lineWidth: 2, lineCap: .round)))
-                        .frame(width: 34, height: 34)
+                        .frame(width: 38, height: 38)
                     if cast.manager.state.isConnected {
                         Circle()
                             .fill(MareaTheme.Colors.accent)
@@ -66,7 +66,7 @@ struct HomeActionPill: View {
                 ZStack {
                     Circle()
                         .fill(MareaTheme.Colors.accent.opacity(0.2))
-                        .frame(width: 26, height: 26)
+                        .frame(width: 30, height: 30)
                     AsyncImage(url: avatarURL) { phase in
                         switch phase {
                         case .success(let image):
@@ -85,10 +85,10 @@ struct HomeActionPill: View {
                             }
                         }
                     }
-                    .frame(width: 26, height: 26)
+                    .frame(width: 30, height: 30)
                     .clipShape(Circle())
                 }
-                .frame(width: 34, height: 34)
+                .frame(width: 38, height: 38)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Perfil de \(userName)")
@@ -102,8 +102,8 @@ struct HomeActionPill: View {
                 )
             }
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
         .pillGlassBackground()
     }
 }
