@@ -746,13 +746,6 @@ struct PlayerView: View {
             .onExitCommand { dismissPlayer() }
             #endif
             #if !os(tvOS)
-            .gesture(
-                DragGesture(minimumDistance: 30)
-                    .onEnded { value in
-                        guard !isPinching, Date().timeIntervalSince(lastPinchEnd) >= 0.4 else { return }
-                        handleSwipe(value)
-                    }
-            )
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in handleMagnifyChanged(value) }
@@ -971,23 +964,6 @@ struct PlayerView: View {
         isPinching = false
         lastPinchEnd = Date()
         viewModel.setFill(value.magnification >= 1)
-    }
-
-    private func handleSwipe(_ value: DragGesture.Value) {
-        let horizontal = value.translation.width
-        let vertical = value.translation.height
-
-        if abs(horizontal) > abs(vertical) {
-            let delta = horizontal > 0 ? 15.0 : -15.0
-            Task {
-                await viewModel.seekRelative(delta)
-                withAnimation(MareaMotion.standard) {
-                    seekIndicator = SeekIndicator(text: delta > 0 ? "+15s" : "-15s")
-                }
-                try? await Task.sleep(for: .seconds(0.8))
-                withAnimation(MareaMotion.fade) { seekIndicator = nil }
-            }
-        }
     }
     #endif
 
