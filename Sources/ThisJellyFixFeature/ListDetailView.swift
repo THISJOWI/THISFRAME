@@ -315,6 +315,17 @@ struct ListDetailView: View {
                 serverURL: serverURL,
                 token: token
             )
+            // The server is the source of truth: a 2xx that did not remove
+            // the list must not close the screen as if it had worked.
+            let remaining = (try? await client.fetchPlaylists(
+                userId: userId,
+                serverURL: serverURL,
+                token: token
+            )) ?? []
+            guard !remaining.contains(where: { $0.id == playlist.id }) else {
+                errorMessage = "El servidor no eliminó la lista. Comprueba que eres su propietario."
+                return
+            }
             onDeleted?()
             dismiss()
         } catch {

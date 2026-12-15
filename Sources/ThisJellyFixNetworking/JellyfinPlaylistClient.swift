@@ -184,11 +184,22 @@ public struct JellyfinPlaylistClient: JellyfinPlaylistProviding {
         serverURL: URL,
         token: String
     ) async throws {
-        _ = try await send(
-            method: "DELETE",
-            url: serverURL.appendingPathComponent("Playlists/\(playlistId)"),
-            token: token
-        )
+        do {
+            _ = try await send(
+                method: "DELETE",
+                url: serverURL.appendingPathComponent("Playlists/\(playlistId)"),
+                token: token
+            )
+        } catch {
+            // Some server versions only expose the generic item delete for
+            // playlists (or the playlist endpoint is restricted): fall back
+            // instead of leaving the list on screen.
+            _ = try await send(
+                method: "DELETE",
+                url: serverURL.appendingPathComponent("Items/\(playlistId)"),
+                token: token
+            )
+        }
     }
 
     public func addItems(
