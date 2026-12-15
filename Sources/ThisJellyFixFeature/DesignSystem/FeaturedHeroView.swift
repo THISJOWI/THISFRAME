@@ -137,6 +137,9 @@ struct FeaturedHeroView<Header: View>: View {
     private var headerTopPadding: CGFloat {
         #if os(iOS)
         54
+        #elseif os(tvOS)
+        // The system tab bar floats over the hero: keep the header below it.
+        96
         #else
         MareaTheme.Spacing.sm
         #endif
@@ -180,7 +183,8 @@ struct FeaturedHeroView<Header: View>: View {
 
     private var heroHeight: CGFloat {
         #if os(tvOS)
-        520
+        // 10-foot UI: a taller, more cinematic banner.
+        620
         #elseif os(macOS)
         360
         #elseif os(visionOS)
@@ -235,7 +239,7 @@ private struct FeaturedHeroCard: View {
             // taps intended to open the series detail.
             .allowsHitTesting(false)
 
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
                 Text(displayTitle)
                     .font(.system(size: titleSize, weight: .heavy))
                     .foregroundStyle(.white)
@@ -243,12 +247,22 @@ private struct FeaturedHeroCard: View {
                     .minimumScaleFactor(0.7)
                     .shadow(color: .black.opacity(0.5), radius: 8, y: 2)
 
+                #if os(tvOS)
+                // On a TV there is room for the facts that identify the show.
+                if !metadataLine.isEmpty {
+                    Text(metadataLine)
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.82))
+                        .lineLimit(1)
+                }
+                #endif
+
                 actions
-                    .padding(.top, 2)
+                    .padding(.top, 4)
             }
-            .padding(.horizontal, MareaTheme.Spacing.lg)
-            .padding(.bottom, MareaTheme.Spacing.lg)
-            .frame(maxWidth: 760, alignment: .leading)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.bottom, bottomPadding)
+            .frame(maxWidth: maxContentWidth, alignment: .leading)
         }
         .accessibilityElement(children: .contain)
     }
@@ -280,14 +294,14 @@ private struct FeaturedHeroCard: View {
         Button(action: onPrimaryAction) {
             HStack(spacing: 7) {
                 Image(systemName: primaryIcon)
-                    .font(.system(size: 13, weight: .bold))
+                    .font(.system(size: actionIconSize, weight: .bold))
                 Text(primaryLabel)
-                    .font(.subheadline.weight(.bold))
+                    .font(actionFont)
                     .lineLimit(1)
             }
             .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 9)
+            .padding(.horizontal, actionHPadding)
+            .padding(.vertical, actionVPadding)
             .background(MareaTheme.Colors.accent, in: Capsule())
             .shadow(color: MareaTheme.Colors.accent.opacity(0.35), radius: 8, y: 3)
             .contentShape(Capsule())
@@ -309,11 +323,81 @@ private struct FeaturedHeroCard: View {
 
     private var titleSize: CGFloat {
         #if os(tvOS)
-        44
+        54
         #elseif os(macOS) || os(visionOS)
         34
         #else
         22
+        #endif
+    }
+
+    /// Facts that identify the show, TV-sized.
+    private var metadataLine: String {
+        var parts: [String] = []
+        if let year = series.year { parts.append(String(year)) }
+        if let rating = series.officialRating, !rating.isEmpty { parts.append(rating) }
+        if let score = series.communityRating {
+            parts.append(String(format: "%.1f", score))
+        }
+        if let genres = series.genres, !genres.isEmpty {
+            parts.append(genres.prefix(2).joined(separator: ", "))
+        }
+        return parts.joined(separator: "  ·  ")
+    }
+
+    private var horizontalPadding: CGFloat {
+        #if os(tvOS)
+        56
+        #else
+        MareaTheme.Spacing.lg
+        #endif
+    }
+
+    private var bottomPadding: CGFloat {
+        #if os(tvOS)
+        56
+        #else
+        MareaTheme.Spacing.lg
+        #endif
+    }
+
+    private var maxContentWidth: CGFloat {
+        #if os(tvOS)
+        1100
+        #else
+        760
+        #endif
+    }
+
+    private var actionFont: Font {
+        #if os(tvOS)
+        .headline.weight(.bold)
+        #else
+        .subheadline.weight(.bold)
+        #endif
+    }
+
+    private var actionIconSize: CGFloat {
+        #if os(tvOS)
+        18
+        #else
+        13
+        #endif
+    }
+
+    private var actionHPadding: CGFloat {
+        #if os(tvOS)
+        24
+        #else
+        16
+        #endif
+    }
+
+    private var actionVPadding: CGFloat {
+        #if os(tvOS)
+        13
+        #else
+        9
         #endif
     }
 }
