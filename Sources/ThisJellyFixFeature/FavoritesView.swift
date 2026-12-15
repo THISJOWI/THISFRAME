@@ -138,7 +138,7 @@ struct FavoritesView: View {
                                 revealWithRow: false
                             )
                         }
-                        .buttonStyle(PressableCardStyle())
+                        .mareaCardButtonStyle()
                     }
                 }
             }

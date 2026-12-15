@@ -125,10 +125,10 @@ struct RowSection: View {
         if item.type == "Episode" || item.type == "Movie", let onPlayDirect {
             // Direct playback — no DetailView in between.
             Button { onPlayDirect(item) } label: { card }
-                .buttonStyle(PressableCardStyle())
+                .mareaCardButtonStyle()
         } else {
             NavigationLink(value: item) { card }
-                .buttonStyle(PressableCardStyle())
+                .mareaCardButtonStyle()
         }
     }
 

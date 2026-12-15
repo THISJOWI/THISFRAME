@@ -19,3 +19,18 @@ struct PressableCardStyle: ButtonStyle {
             )
     }
 }
+
+extension View {
+    /// Card button style that stays visible on a TV: `PressableCardStyle` is
+    /// touch feedback only, so on tvOS the focus ring is what tells the
+    /// viewer which poster the remote is on. The system `.card` style owns
+    /// that effect; every other platform keeps the press feedback.
+    @ViewBuilder
+    func mareaCardButtonStyle() -> some View {
+        #if os(tvOS)
+        self.buttonStyle(.card)
+        #else
+        self.buttonStyle(PressableCardStyle())
+        #endif
+    }
+}

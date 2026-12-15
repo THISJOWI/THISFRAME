@@ -104,7 +104,7 @@ struct ListDetailView: View {
                                             revealWithRow: false
                                         )
                                     }
-                                    .buttonStyle(PressableCardStyle())
+                                    .mareaCardButtonStyle()
 
                                     if isPlaylist {
                                         Button {

@@ -147,7 +147,7 @@ struct ListsView: View {
                                 imageURL: item.artworkURL(serverURL: serverURL)
                             )
                         }
-                        .buttonStyle(PressableCardStyle())
+                        .mareaCardButtonStyle()
                     }
                 }
                 .padding(.horizontal, 4)

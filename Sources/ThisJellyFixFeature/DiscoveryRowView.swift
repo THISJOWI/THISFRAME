@@ -41,7 +41,7 @@ struct DiscoveryRowView: View {
                                 revealWithRow: !appeared
                             )
                         }
-                        .buttonStyle(PressableCardStyle())
+                        .mareaCardButtonStyle()
                     }
                 }
                 .padding(.horizontal, 32)

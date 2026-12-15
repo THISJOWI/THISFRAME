@@ -85,7 +85,7 @@ struct LibraryGridView: View {
                                     revealWithRow: false
                                 )
                             }
-                            .buttonStyle(PressableCardStyle())
+                            .mareaCardButtonStyle()
                             .onAppear {
                                 // Kick the next page when the trailing cell shows.
                                 if index >= items.count - 6 {

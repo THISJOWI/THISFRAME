@@ -116,7 +116,7 @@ struct ExploreView: View {
                         revealWithRow: false
                     )
                 }
-                .buttonStyle(PressableCardStyle())
+                .mareaCardButtonStyle()
             }
         }
         .padding(.horizontal, MareaTheme.Spacing.xl)

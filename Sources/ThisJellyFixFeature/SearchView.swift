@@ -263,7 +263,7 @@ struct SearchView: View {
                                 revealWithRow: false
                             )
                         }
-                        .buttonStyle(PressableCardStyle())
+                        .mareaCardButtonStyle()
                     }
                 }
                 .padding(.horizontal, 4)
@@ -362,7 +362,7 @@ struct SearchView: View {
                                 revealWithRow: false
                             )
                         }
-                        .buttonStyle(PressableCardStyle())
+                        .mareaCardButtonStyle()
                     }
                 }
             }
@@ -390,7 +390,7 @@ struct SearchView: View {
                                 revealWithRow: false
                             )
                         }
-                        .buttonStyle(PressableCardStyle())
+                        .mareaCardButtonStyle()
                     }
                 }
             }
@@ -595,7 +595,7 @@ struct SearchView: View {
                             revealWithRow: false
                         )
                     }
-                    .buttonStyle(PressableCardStyle())
+                    .mareaCardButtonStyle()
                 }
             }
             .padding(.horizontal, 4)
