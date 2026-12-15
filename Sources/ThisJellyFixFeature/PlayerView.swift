@@ -1251,6 +1251,47 @@ private struct AirPlayRoutePicker: NSViewRepresentable {
 /// persistent AirPlay picker), centered transport with previous/next
 /// episode, and a full-width scrubber with segment ticks plus a
 /// "Termina a las HH:mm" estimate.
+// MARK: - Subtitle menu
+
+/// Contents of the subtitle menu, shared by the quick controls and the
+/// playback settings panel so subtitles behave exactly like audio: a list of
+/// tracks with a checkmark, plus the full manager only when needed.
+private struct SubtitleTrackMenuContent: View {
+    @Bindable var viewModel: PlayerViewModel
+    var onManage: () -> Void
+
+    var body: some View {
+        Button {
+            Task { await viewModel.selectSubtitleTrack(nil) }
+        } label: {
+            if viewModel.selectedSubtitleTrackIndex == nil,
+               viewModel.burnedInSubtitleServerIndex == nil {
+                Label("Desactivados", systemImage: "checkmark")
+            } else {
+                Text("Desactivados")
+            }
+        }
+
+        ForEach(viewModel.availableSubtitleTracks) { track in
+            Button {
+                Task { await viewModel.selectSubtitleTrack(track) }
+            } label: {
+                if track.id == viewModel.selectedSubtitleTrackIndex {
+                    Label(track.name, systemImage: "checkmark")
+                } else {
+                    Text(track.name)
+                }
+            }
+        }
+
+        Divider()
+
+        Button(action: onManage) {
+            Label("Gestionar subtítulos…", systemImage: "ellipsis.circle")
+        }
+    }
+}
+
 private struct ControlsOverlay: View {
     let title: String
     var subtitle: String? = nil
@@ -1418,8 +1459,10 @@ private struct ControlsOverlay: View {
                         }
                     }
                     .disabled(viewModel.availableAudioTracks.isEmpty)
-                    Button {
-                        viewModel.showSubtitlePicker = true
+                    Menu {
+                        SubtitleTrackMenuContent(viewModel: viewModel) {
+                            viewModel.showSubtitlePicker = true
+                        }
                     } label: { Label("Subtítulos", systemImage: "captions.bubble") }
                 } label: {
                     Image(systemName: "slider.horizontal.3")
@@ -1843,8 +1886,10 @@ private struct PlaybackSettingsSheet: View {
                     }
                     .disabled(viewModel.availableAudioTracks.isEmpty)
 
-                    Button {
-                        viewModel.showSubtitlePicker = true
+                    Menu {
+                        SubtitleTrackMenuContent(viewModel: viewModel) {
+                            viewModel.showSubtitlePicker = true
+                        }
                     } label: {
                         panelRow(
                             "Subtítulos",
@@ -1853,7 +1898,6 @@ private struct PlaybackSettingsSheet: View {
                             chevron: true
                         )
                     }
-                    .buttonStyle(.plain)
                 }
 
                 #if os(iOS)
