@@ -112,11 +112,9 @@ struct DetailView: View {
                     } else {
                         SplitViewState.shared.restore()
                         onPlayerDismiss?()
-                        // The episode we just played changed its state on the
-                        // server — the list must show the new progress.
-                        if detail?.type == "Series" {
-                            Task { await reloadEpisodesAfterPlayback() }
-                        }
+                        // After playback the server state changed: reload
+                        // the whole screen instead of trusting the old data.
+                        Task { await reloadAfterPlayback() }
                     }
                 }
                 // Ownership: a mounted detail claims the Handoff slot (counted
@@ -235,12 +233,9 @@ struct DetailView: View {
             .onChange(of: showPlayer) { _, showing in
                 if !showing {
                     onPlayerDismiss?()
-                    // The episode we just played changed its state on the
-                    // server — the list must show the new progress (or the
-                    // "watched" mark) without the user pulling to refresh.
-                    if detail?.type == "Series" {
-                        Task { await reloadEpisodesAfterPlayback() }
-                    }
+                    // Same rule as the Mac: leaving the player reloads the
+                    // detail, seasons and episodes unconditionally.
+                    Task { await reloadAfterPlayback() }
                 }
             }
             // Ownership (iOS mirror): mounted detail claims the slot.
@@ -1319,11 +1314,24 @@ struct DetailView: View {
 
     /// Re-read the season that is on screen after a playback session: the
     /// server owns the progress, so the rows are re-read instead of guessed.
+    /// Full refresh after playback: the player reports the final position and
+    /// the "played" flag to Jellyfin asynchronously, so wait for that report
+    /// before re-reading the detail, seasons and episodes.
+    private func reloadAfterPlayback() async {
+        try? await Task.sleep(for: .seconds(1.5))
+        async let detailReload: Void = fetchDetail(reloadSeasons: false)
+        if item.type == "Series" || detail?.type == "Series" {
+            async let seasonsReload: Void = loadSeasons()
+            _ = await (detailReload, seasonsReload)
+        } else {
+            await detailReload
+        }
+    }
+
+    /// Lighter refresh used while the player is still mounted: only the
+    /// episode rows need to catch up with the server's new state.
     private func reloadEpisodesAfterPlayback() async {
         guard seasons.indices.contains(selectedSeasonIndex) else { return }
-        // The player reports the final position and the "played" flag to
-        // Jellyfin asynchronously. Reading the episodes before that report
-        // lands would show the PREVIOUS state — wait for it.
         try? await Task.sleep(for: .seconds(1.5))
         await loadEpisodes(for: seasons[selectedSeasonIndex], silently: true)
     }
