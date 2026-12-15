@@ -4,12 +4,14 @@ import ThisJellyFixCore
 import ThisJellyFixNetworking
 #if os(macOS)
 import AppKit
+#endif
 
 public extension Notification.Name {
     /// macOS ⌘,: open the account/settings destination of the main window.
     static let tjfOpenSettings = Notification.Name("com.thisjellyfix.openSettings")
+    /// Account settings: go back to the server picker.
+    static let tjfSwitchServer = Notification.Name("com.thisjellyfix.switchServer")
 }
-#endif
 #if canImport(CoreSpotlight)
 import CoreSpotlight
 #endif
@@ -227,6 +229,11 @@ public struct ThisFrameRootView: View {
             }
             authModel.activate(serverURL: newURL)
             Task { _ = await authModel.restoreSession(serverURL: newURL) }
+        }
+        // Account settings asked to change server: drop the current one and
+        // let the connection screen (with the saved list) take over.
+        .onReceive(NotificationCenter.default.publisher(for: .tjfSwitchServer)) { _ in
+            model.disconnect()
         }
         // MARK: - Handoff reception
         // Browsing: just open the app — nothing extra to do.

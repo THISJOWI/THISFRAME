@@ -74,6 +74,8 @@ struct ProfileSettingsView: View {
                     } else {
                         profileHeader
 
+                        serverGroup
+
                         playbackGroup
 
                         appearanceGroup
@@ -199,12 +201,29 @@ struct ProfileSettingsView: View {
     // Apariencia, Organización, Avanzado) with sign-out kept apart. Rows are
     // plain grouped lists, not a stack of decorated cards.
 
+    private var serverGroup: some View {
+        group("Servidor") {
+            Button {
+                NotificationCenter.default.post(name: .tjfSwitchServer, object: nil)
+                dismiss()
+            } label: {
+                settingsRowLabel(
+                    icon: "arrow.triangle.2.circlepath",
+                    title: "Cambiar de servidor",
+                    subtitle: serverURL?.host
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(serverURL == nil)
+        }
+    }
+
     private var playbackGroup: some View {
         group("Reproducción") {
             settingsRow(
                 icon: "play.circle",
                 title: "Salto automático",
-                subtitle: "Introducción, resumen y ending"
+                subtitle: "Introducción y resumen"
             ) {
                 SettingsSectionScreen(title: "Reproducción") {
                     SkipSettingsSection()
