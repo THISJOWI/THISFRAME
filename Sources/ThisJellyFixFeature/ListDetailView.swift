@@ -96,7 +96,15 @@ struct ListDetailView: View {
                         ) {
                             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                                 VStack(spacing: 6) {
-                                    NavigationLink(value: item) {
+                                    NavigationLink {
+                                        DetailView(
+                                            item: item,
+                                            serverURL: serverURL,
+                                            token: token,
+                                            userId: userId,
+                                            onPlayerDismiss: {}
+                                        )
+                                    } label: {
                                         MediaCardView(
                                             item: item,
                                             imageURL: item.artworkURL(serverURL: serverURL),
@@ -189,15 +197,6 @@ struct ListDetailView: View {
         }
         .task { await load() }
         .refreshable { await load() }
-        .navigationDestination(for: JellyfinMediaItem.self) { item in
-            DetailView(
-                item: item,
-                serverURL: serverURL,
-                token: token,
-                userId: userId,
-                onPlayerDismiss: {}
-            )
-        }
     }
 
     @ViewBuilder
