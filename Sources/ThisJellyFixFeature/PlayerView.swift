@@ -82,6 +82,7 @@ struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: PlayerViewModel
     @State private var seekIndicator: SeekIndicator?
+    @State private var seekFeedbackTask: Task<Void, Never>?
     @State private var controlsTimer: Timer?
     @State private var wasPlaying = false
     /// The system route sheet is on screen: the host view must not unmount
@@ -487,6 +488,7 @@ struct PlayerView: View {
             onPlayPrevious: { viewModel.playPreviousEpisode() },
             onPlayNext: { viewModel.playNextNow() },
             onShowEpisodeList: { showingEpisodeList = true },
+            onSeekFeedback: { showSeekFeedback($0) },
         )
         .opacity(viewModel.showControls ? 1 : 0)
         .allowsHitTesting(viewModel.showControls)
@@ -544,8 +546,7 @@ struct PlayerView: View {
             // Seek HUD
             .overlay {
                 if let seek = seekIndicator {
-                    SeekHUD(text: seek.text)
-                        .transition(.opacity)
+                    SeekHUD(seconds: seek.seconds, isForward: seek.isForward)
                 }
             }
 
@@ -927,13 +928,7 @@ struct PlayerView: View {
                 case .first(let value):
                     let delta = value.location.x < width / 2 ? -15.0 : 15.0
                     Task { await viewModel.seekRelative(delta) }
-                    withAnimation(MareaMotion.standard) {
-                        seekIndicator = SeekIndicator(text: delta > 0 ? "+15s" : "-15s")
-                    }
-                    Task {
-                        try? await Task.sleep(for: .seconds(0.8))
-                        withAnimation(MareaMotion.fade) { seekIndicator = nil }
-                    }
+                    showSeekFeedback(delta)
                 case .second:
                     togglePlayerControls()
                 }
@@ -966,6 +961,20 @@ struct PlayerView: View {
         viewModel.setFill(value.magnification >= 1)
     }
     #endif
+
+    /// Brief, animated confirmation of a seek: springs in from the seek
+    /// direction and fades out on its own.
+    private func showSeekFeedback(_ delta: Double) {
+        seekFeedbackTask?.cancel()
+        withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) {
+            seekIndicator = SeekIndicator(seconds: abs(delta), isForward: delta > 0)
+        }
+        seekFeedbackTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.85))
+            guard !Task.isCancelled else { return }
+            withAnimation(MareaMotion.fade) { seekIndicator = nil }
+        }
+    }
 
     private func resetControlsTimer() {
         controlsTimer?.invalidate()
@@ -1259,6 +1268,8 @@ private struct ControlsOverlay: View {
     var onPlayPrevious: (() -> Void)? = nil
     var onPlayNext: (() -> Void)? = nil
     var onShowEpisodeList: (() -> Void)? = nil
+    /// Reports the seek delta so the host can animate its HUD.
+    var onSeekFeedback: (Double) -> Void = { _ in }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1455,6 +1466,7 @@ private struct ControlsOverlay: View {
             transportButton(icon: "gobackward.15", size: 34, disabled: false) {
                 let target = max(0, viewModel.currentTime - 15)
                 Task { await viewModel.seek(to: target) }
+                onSeekFeedback(-15)
             }
             .accessibilityLabel("Retroceder 15 segundos")
 
@@ -1470,6 +1482,7 @@ private struct ControlsOverlay: View {
             transportButton(icon: "goforward.30", size: 34, disabled: false) {
                 let target = min(viewModel.duration, viewModel.currentTime + 30)
                 Task { await viewModel.seek(to: target) }
+                onSeekFeedback(30)
             }
             .accessibilityLabel("Avanzar 30 segundos")
         }
@@ -1682,18 +1695,34 @@ private struct SeekBar: View {
 // MARK: - HUD Indicators
 
 private struct SeekHUD: View {
-    let text: String
+    let seconds: Double
+    let isForward: Bool
+
     var body: some View {
-        Text(text)
-            .font(.title3.bold())
-            .foregroundStyle(.white)
-            .padding(12)
-            .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 8))
+        VStack(spacing: 4) {
+            Image(systemName: isForward ? "goforward" : "gobackward")
+                .font(.system(size: 26, weight: .bold))
+            Text("\(Int(seconds)) s")
+                .font(.caption.weight(.bold))
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+        .transition(
+            .asymmetric(
+                insertion: .scale(scale: 1.15)
+                    .combined(with: .opacity)
+                    .combined(with: .move(edge: isForward ? .trailing : .leading)),
+                removal: .opacity
+            )
+        )
     }
 }
 
 private struct SeekIndicator: Equatable {
-    let text: String
+    let seconds: Double
+    let isForward: Bool
 }
 
 // MARK: - Skip Segment Overlay
