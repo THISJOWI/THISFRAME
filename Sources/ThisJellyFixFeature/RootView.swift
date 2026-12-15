@@ -756,6 +756,9 @@ final class ServerConnectionModel {
     var isConnecting = false
     var errorMessage: String?
     var server: JellyfinServer?
+    /// Server that was active before "Cambiar de servidor": the connection
+    /// screen offers a way back to it after an accidental switch.
+    private(set) var previousServer: JellyfinServer?
     /// Lista persistente de dominios (fuente de verdad del selector).
     var savedServers: [JellyfinServer] = []
 
@@ -821,6 +824,7 @@ final class ServerConnectionModel {
             // Resolver identidad estable (conserva id existente si era duplicado).
             let key = SavedServersStore.dedupeKey(for: url)
             server = savedServers.first(where: { SavedServersStore.dedupeKey(for: $0.baseURL) == key }) ?? newServer
+            previousServer = nil
             address = ""
         } catch {
             errorMessage = error.localizedDescription
@@ -829,6 +833,7 @@ final class ServerConnectionModel {
 
     /// Selecciona un servidor guardado sin re-probar (ya validado al añadir).
     func select(_ saved: JellyfinServer) {
+        previousServer = nil
         server = saved
         address = ""
         errorMessage = nil
@@ -838,6 +843,13 @@ final class ServerConnectionModel {
             TJFLog("servers: no se pudo marcar actual — \(error.localizedDescription)")
             errorMessage = "No se pudo seleccionar el servidor: \(error.localizedDescription)"
         }
+    }
+
+    /// "Volver" from the connection screen: restores the server the user came
+    /// from, without re-probing it (its session is already stored).
+    func returnToPreviousServer() {
+        guard let previousServer else { return }
+        select(previousServer)
     }
 
     func removeSavedServer(id: JellyfinServer.ID) {
@@ -873,6 +885,8 @@ final class ServerConnectionModel {
     }
 
     func disconnect() {
+        // Remember what we leave so the connection screen can offer "Volver".
+        previousServer = server
         // Solo limpia la selección en memoria + la marca de "actual".
         // La LISTA guardada se conserva (no es un "olvidar todo").
         server = nil
@@ -894,6 +908,19 @@ private struct ServerConnectionView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
+                if let previous = model.previousServer {
+                    HStack {
+                        Button {
+                            model.returnToPreviousServer()
+                        } label: {
+                            Label("Volver a \(previous.name)", systemImage: "chevron.left")
+                        }
+                        .buttonStyle(.bordered)
+                        Spacer()
+                    }
+                    .frame(maxWidth: 440)
+                }
+
                 Image("AppIcon")
                     .resizable()
                     .aspectRatio(contentMode: .fit)

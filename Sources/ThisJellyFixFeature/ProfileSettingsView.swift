@@ -23,9 +23,6 @@ struct ProfileSettingsView: View {
     @State private var isLoading = true
     @State private var errorMessage: String?
     @State private var showingEditName = false
-    /// Confirmation before leaving the current server, so the row cannot
-    /// disconnect the session on an accidental tap.
-    @State private var confirmingServerSwitch = false
 
     private let userClient: any JellyfinUserProviding
 
@@ -207,7 +204,8 @@ struct ProfileSettingsView: View {
     private var serverGroup: some View {
         group("Servidor") {
             Button {
-                confirmingServerSwitch = true
+                NotificationCenter.default.post(name: .tjfSwitchServer, object: nil)
+                dismiss()
             } label: {
                 settingsRowLabel(
                     icon: "arrow.triangle.2.circlepath",
@@ -217,15 +215,6 @@ struct ProfileSettingsView: View {
             }
             .buttonStyle(.plain)
             .disabled(serverURL == nil)
-        }
-        .alert("¿Cambiar de servidor?", isPresented: $confirmingServerSwitch) {
-            Button("Cambiar", role: .destructive) {
-                NotificationCenter.default.post(name: .tjfSwitchServer, object: nil)
-                dismiss()
-            }
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text("Volverás a la pantalla de conexión. Tus servidores guardados seguirán ahí y podrás elegir cualquiera de ellos.")
         }
     }
 
