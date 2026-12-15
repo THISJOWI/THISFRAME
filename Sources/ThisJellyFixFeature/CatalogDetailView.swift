@@ -10,10 +10,16 @@ import ThisJellyFixDiscovery
 /// (already owned → nothing to request; queue → status; otherwise request).
 struct CatalogDetailView: View {
     let item: CatalogItem
+    /// Jellyfin connection, when the caller has one: needed to add the title
+    /// to a playlist (or to request its download from a list).
+    var serverURL: URL? = nil
+    var token: String? = nil
+    var userId: String? = nil
     @Environment(DiscoveryModel.self) private var discovery: DiscoveryModel?
     @Environment(\.dismiss) private var dismiss
 
     @State private var showOptions = false
+    @State private var showAddToList = false
     @State private var isSubmitting = false
     @State private var errorMessage: String?
     @State private var confirmingRemove = false
@@ -116,6 +122,19 @@ struct CatalogDetailView: View {
         .sheet(isPresented: $showOptions) {
             DownloadOptionsSheet(item: item) { options in
                 Task { await submit(options: options) }
+            }
+        }
+        .sheet(isPresented: $showAddToList) {
+            if let serverURL, let token, let userId {
+                AddToPlaylistPickerView(
+                    itemId: item.jellyfinId ?? "",
+                    serverURL: serverURL,
+                    token: token,
+                    userId: userId,
+                    // Catalogue-only title: the list choice requests the
+                    // download instead of adding an unknown id.
+                    onRequestDownload: item.isInLibrary ? nil : { try await requestDownload() }
+                )
             }
         }
         .alert("¿Quitar de la cola?", isPresented: $confirmingRemove) {
@@ -255,6 +274,14 @@ struct CatalogDetailView: View {
                 .buttonStyle(.plain)
                 .disabled(isSubmitting)
             }
+            if serverURL != nil, token != nil, userId != nil {
+                Button {
+                    showAddToList = true
+                } label: {
+                    heroCapsule("Añadir a lista", icon: "text.badge.plus", filled: false)
+                }
+                .buttonStyle(.plain)
+            }
             }
         }
     }
@@ -392,6 +419,19 @@ struct CatalogDetailView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Thrown when a catalogue-only title cannot be requested because no
+    /// download service is configured.
+    private struct DownloadUnavailableError: LocalizedError {
+        var errorDescription: String? { "No hay servicio de descargas configurado." }
+    }
+
+    /// Request the download of a title that is not in the library yet, from
+    /// the "add to list" flow.
+    private func requestDownload() async throws {
+        guard let discovery else { throw DownloadUnavailableError() }
+        try await discovery.submit(item, options: nil)
     }
 
     private func remove() async {

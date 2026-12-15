@@ -152,7 +152,12 @@ struct SearchView: View {
             }
             #if os(iOS) || os(macOS)
             .navigationDestination(for: CatalogItem.self) { item in
-                CatalogDetailView(item: item)
+                CatalogDetailView(
+                        item: item,
+                        serverURL: serverURL,
+                        token: token,
+                        userId: userId
+                    )
             }
             #endif
         }

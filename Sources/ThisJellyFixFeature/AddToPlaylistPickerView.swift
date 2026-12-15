@@ -8,6 +8,10 @@ struct AddToPlaylistPickerView: View {
     let serverURL: URL
     let token: String
     let userId: String
+    /// Set when the item is NOT in the Jellyfin library: choosing a list
+    /// requests the download (Radarr/Sonarr) instead of adding an id the
+    /// server does not know yet.
+    var onRequestDownload: (() async throws -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
 
@@ -37,10 +41,25 @@ struct AddToPlaylistPickerView: View {
                         Text("No hay listas aún")
                             .font(.headline)
                             .foregroundStyle(.secondary)
-                        Text("Crea una lista primero desde la pestaña Listas.")
-                            .font(.subheadline)
-                            .foregroundStyle(.tertiary)
-                            .multilineTextAlignment(.center)
+                        if onRequestDownload != nil {
+                            // Nothing to add the id to, but the download can
+                            // still be requested.
+                            Text("Puedes solicitar la descarga ahora y añadirla a una lista cuando esté en tu biblioteca.")
+                                .font(.subheadline)
+                                .foregroundStyle(.tertiary)
+                                .multilineTextAlignment(.center)
+                            Button("Solicitar descarga") {
+                                Task { await requestDownloadOnly() }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(MareaTheme.Colors.accent)
+                            .disabled(isAdding)
+                        } else {
+                            Text("Crea una lista primero desde la pestaña Listas.")
+                                .font(.subheadline)
+                                .foregroundStyle(.tertiary)
+                                .multilineTextAlignment(.center)
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -100,10 +119,31 @@ struct AddToPlaylistPickerView: View {
         }
     }
 
+    private func requestDownloadOnly() async {
+        guard let onRequestDownload else { return }
+        isAdding = true
+        defer { isAdding = false }
+        do {
+            try await onRequestDownload()
+            addedTo = "Descarga solicitada"
+            try? await Task.sleep(for: .seconds(1.4))
+            dismiss()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func add(to playlist: JellyfinMediaItem) async {
         isAdding = true
         defer { isAdding = false }
         do {
+            if let onRequestDownload {
+                try await onRequestDownload()
+                addedTo = "Descarga solicitada · \(playlist.name)"
+                try? await Task.sleep(for: .seconds(1.4))
+                dismiss()
+                return
+            }
             try await client.addItems(
                 playlistId: playlist.id,
                 itemIds: [itemId],
