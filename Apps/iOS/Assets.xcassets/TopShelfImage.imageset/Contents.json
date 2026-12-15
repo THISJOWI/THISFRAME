@@ -1,16 +1,19 @@
 {
   "images" : [
     {
+      "filename" : "TopShelfImage-wide.png",
+      "idiom" : "tv",
+      "scale" : "1x"
+    },
+    {
+      "idiom" : "tv",
+      "scale" : "2x"
+    },
+    {
       "filename" : "TopShelfImage.png",
       "idiom" : "tv",
       "scale" : "1x",
-      "size" : "1920x1080"
-    },
-    {
-      "filename" : "TopShelfImage-wide.png",
-      "idiom" : "tv",
-      "scale" : "1x",
-      "size" : "2320x720"
+      "unassigned" : true
     }
   ],
   "info" : {
