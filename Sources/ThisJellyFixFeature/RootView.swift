@@ -575,7 +575,15 @@ public struct ThisFrameRootView: View {
                 .tabItem { Label("Guardados", systemImage: "bookmark.fill") }
                 .tag(MareaTab.saved)
 
-            // Cuenta lives behind the Home avatar, not in the top tab bar.
+            ProfileView(
+                userName: userName,
+                onLogout: performLogout,
+                serverURL: server.baseURL,
+                token: token,
+                userId: userId
+            )
+            .tabItem { Label("Cuenta", systemImage: "person.crop.circle.fill") }
+            .tag(MareaTab.profile)
         }
         .tint(MareaTheme.Colors.accent)
     }
