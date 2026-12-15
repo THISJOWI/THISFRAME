@@ -1533,6 +1533,9 @@ final class PlayerViewModel {
         case .triggerSkip(let marker):
             activeSegment = marker
             segmentCountdown = nil
+            // The ending never auto-skips: the only action there is moving on
+            // to the next episode (offered by the overlay).
+            guard marker.type != .credits else { return }
             segmentDetector.markSkipped(marker)
             // Scrubbing INTO a segment is deliberate: offer the skip button
             // instead of hijacking playback a few seconds later.

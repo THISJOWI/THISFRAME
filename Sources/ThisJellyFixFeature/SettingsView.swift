@@ -129,7 +129,6 @@ struct SkipSettingsSection: View {
     @AppStorage(SkipSettings.Key.autoSkip) private var autoSkip = true
     @AppStorage(SkipSettings.Key.intro) private var introEnabled = true
     @AppStorage(SkipSettings.Key.recap) private var recapEnabled = true
-    @AppStorage(SkipSettings.Key.credits) private var creditsEnabled = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -149,7 +148,6 @@ struct SkipSettingsSection: View {
 
             Toggle("Introducción", isOn: $introEnabled)
             Toggle("Resumen", isOn: $recapEnabled)
-            Toggle("Ending", isOn: $creditsEnabled)
         }
         .padding(16)
         .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 12))

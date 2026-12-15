@@ -1710,11 +1710,10 @@ private struct SkipSegmentOverlay: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 10) {
             if segment.type == .credits {
-                // Ending: two choices — skip to the end, or jump to next episode.
+                // Ending: only "next episode" remains, no skip-to-end.
                 if hasNextEpisode {
                     skipButton(label: "Siguiente episodio", icon: "forward.end.fill", action: onPlayNext)
                 }
-                skipButton(label: "Saltar créditos", icon: "arrow.right.to.line", action: onSkip)
             } else {
                 skipButton(label: label, icon: "fastforward", action: onSkip)
             }
