@@ -120,9 +120,9 @@ struct ListsView: View {
             }
             .task { await load() }
             .refreshable { await load() }
-            .navigationDestination(for: JellyfinMediaItem.self) { item in
+            .navigationDestination(for: ListRoute.self) { route in
             ListDetailView(
-                playlist: item,
+                playlist: route.item,
                 serverURL: serverURL,
                 token: token,
                 userId: userId
@@ -140,7 +140,7 @@ struct ListsView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { _, item in
-                        NavigationLink(value: item) {
+                        NavigationLink(value: ListRoute(item: item)) {
                             ListItemCard(
                                 item: item,
                                 kind: kind,
@@ -218,4 +218,14 @@ private struct ListItemCard: View {
         }
         .frame(width: 150)
     }
+}
+
+/// Dedicated route for opening a list.
+///
+/// The list detail registers its own destination for `JellyfinMediaItem`
+/// (the items inside the list). Using the same type for the list itself put
+/// two destinations for one type in the same stack, and the push resolved
+/// twice: you had to go back once to actually see the list.
+private struct ListRoute: Hashable {
+    let item: JellyfinMediaItem
 }
