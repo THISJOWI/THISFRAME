@@ -213,7 +213,10 @@ targets:
   thisjellyfix-tvOS:
     type: application
     platform: tvOS
-    sources: [Apps/tvOS]
+    sources:
+      - path: Apps/tvOS
+        # The Top Shelf extension has its own target.
+        excludes: [TopShelf]
     resources: [Assets.xcassets]
     dependencies:
       - target: Core-tvOS
@@ -226,7 +229,26 @@ targets:
         embed: true
       - target: Discovery-tvOS
         embed: true
+      - target: TopShelf-tvOS
+        embed: true
     settings: { base: { PRODUCT_NAME: THISFRAME, INFOPLIST_KEY_CFBundleDisplayName: THISFRAME, INFOPLIST_KEY_CFBundleName: THISFRAME, PRODUCT_BUNDLE_IDENTIFIER: com.thisjellyfix.tvos, CODE_SIGN_ENTITLEMENTS: Apps/tvOS/App.entitlements, ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image" } }
+
+  # TV Top Shelf: the carousel of series behind the app on the Apple TV home.
+  TopShelf-tvOS:
+    type: app-extension
+    platform: tvOS
+    sources: [Apps/tvOS/TopShelf]
+    dependencies:
+      - target: Core-tvOS
+        embed: true
+      - target: Networking-tvOS
+        embed: true
+    settings:
+      base:
+        PRODUCT_NAME: TopShelf
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisjellyfix.tvos.topshelf
+        INFOPLIST_FILE: Apps/tvOS/TopShelf/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Apps/tvOS/TopShelf/TopShelf.entitlements
 
   Core-visionOS:
     type: framework
