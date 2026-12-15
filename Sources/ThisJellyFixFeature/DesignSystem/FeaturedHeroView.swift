@@ -185,7 +185,8 @@ struct FeaturedHeroView<Header: View>: View {
 
     private var heroHeight: CGFloat {
         #if os(tvOS)
-        520
+        // 10-foot UI: a taller, more cinematic banner.
+        680
         #elseif os(macOS)
         360
         #elseif os(visionOS)
