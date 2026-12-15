@@ -11,5 +11,15 @@ struct ThisFrameMacOSApp: App {
         .defaultSize(width: 1280, height: 800)
         .windowResizability(.contentMinSize)
         .windowToolbarStyle(.unifiedCompact)
+        .commands {
+            // ⌘, opens the account/settings destination of the main window
+            // (the app has no separate Settings scene).
+            CommandGroup(replacing: .appSettings) {
+                Button("Ajustes…") {
+                    NotificationCenter.default.post(name: .tjfOpenSettings, object: nil)
+                }
+                .keyboardShortcut(",", modifiers: .command)
+            }
+        }
     }
 }

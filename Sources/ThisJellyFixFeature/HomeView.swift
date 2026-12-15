@@ -189,6 +189,10 @@ struct HomeView: View {
                 .id(selectedTab)
         }
         .navigationSplitViewStyle(.balanced)
+        // ⌘, (posted by the macOS app's commands) opens the account settings.
+        .onReceive(NotificationCenter.default.publisher(for: .tjfOpenSettings)) { _ in
+            selectedTab = .profile
+        }
         // React to a Handoff-resolved item: push it into the mac home stack.
         // (The iOS branch has its own copy inside NavigationStack; mac had NONE
         // — accepting a Handoff on the Mac navigated nowhere.)

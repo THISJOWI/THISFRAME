@@ -4,6 +4,11 @@ import ThisJellyFixCore
 import ThisJellyFixNetworking
 #if os(macOS)
 import AppKit
+
+public extension Notification.Name {
+    /// macOS ⌘,: open the account/settings destination of the main window.
+    static let tjfOpenSettings = Notification.Name("com.thisjellyfix.openSettings")
+}
 #endif
 #if canImport(CoreSpotlight)
 import CoreSpotlight
