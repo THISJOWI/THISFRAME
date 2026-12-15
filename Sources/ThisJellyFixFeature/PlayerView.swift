@@ -519,7 +519,9 @@ struct PlayerView: View {
             .overlay(alignment: .bottom) {
                 if let text = viewModel.subtitleText {
                     Text(text)
-                        .font(.subheadline.weight(.semibold))
+                        // The user's size preference (Ajustes → Subtítulos)
+                        // scales this overlay live via @AppStorage.
+                        .font(.system(size: subtitleFontSize, weight: .semibold))
                         .multilineTextAlignment(.center)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 24)
