@@ -10,12 +10,9 @@ import ThisJellyFixNetworking
 /// shared Keychain (same access group as the app) and artwork is served by the
 /// Jellyfin server, so no app group or local file access is needed.
 final class TopShelfProvider: TVTopShelfContentProvider {
-    override func loadTopShelfContent(
-        completionHandler: @escaping (TVTopShelfContent?) -> Void
-    ) {
-        Task {
-            completionHandler(await Self.makeContent())
-        }
+    // Apple's template uses the async form on tvOS 17+.
+    override func loadTopShelfContent() async -> (any TVTopShelfContent)? {
+        await Self.makeContent()
     }
 
     private static func makeContent() async -> TVTopShelfContent? {

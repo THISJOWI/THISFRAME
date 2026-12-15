@@ -2248,7 +2248,7 @@
 			);
 			productName = "TopShelf-tvOS";
 			productReference = 9989A2D9FAAB6079697F8D67 /* TopShelf-tvOS.appex */;
-			productType = "com.apple.product-type.app-extension";
+			productType = "com.apple.product-type.tv-app-extension";
 		};
 		B4C039A3BCB82DB23E176594 /* Discovery-visionOS */ = {
 			isa = PBXNativeTarget;
@@ -3744,6 +3744,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.thisjellyfix.tvos.topshelf;
 				PRODUCT_NAME = TopShelf;
 				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = 3;
 			};
 			name = Debug;
@@ -4758,6 +4759,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.thisjellyfix.tvos.topshelf;
 				PRODUCT_NAME = TopShelf;
 				SDKROOT = appletvos;
+				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = 3;
 			};
 			name = Release;

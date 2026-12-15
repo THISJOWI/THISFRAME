@@ -239,7 +239,7 @@ targets:
 
   # TV Top Shelf: the carousel of series behind the app on the Apple TV home.
   TopShelf-tvOS:
-    type: app-extension
+    type: tv-app-extension
     platform: tvOS
     sources: [Apps/tvOS/TopShelf]
     dependencies:
