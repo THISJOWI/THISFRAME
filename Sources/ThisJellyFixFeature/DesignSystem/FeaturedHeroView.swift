@@ -237,7 +237,7 @@ private struct FeaturedHeroCard: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 Text(displayTitle)
-                    .font(.title2.weight(.heavy))
+                    .font(.system(size: titleSize, weight: .heavy))
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
@@ -292,7 +292,7 @@ private struct FeaturedHeroCard: View {
             .shadow(color: MareaTheme.Colors.accent.opacity(0.35), radius: 8, y: 3)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .mareaCardButtonStyle()
     }
 
     private var displayTitle: String {

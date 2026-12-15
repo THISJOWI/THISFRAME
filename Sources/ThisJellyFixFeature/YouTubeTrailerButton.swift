@@ -31,7 +31,7 @@ struct YouTubeTrailerButton: View {
             .background(.black.opacity(0.36), in: Capsule())
             .overlay(Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 0.75))
         }
-        .buttonStyle(.plain)
+        .mareaCardButtonStyle()
         .disabled(isLoading)
         .accessibilityHint("Abre el tráiler en YouTube")
     }
