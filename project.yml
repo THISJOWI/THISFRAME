@@ -226,7 +226,7 @@ targets:
         embed: true
       - target: Discovery-tvOS
         embed: true
-    settings: { base: { PRODUCT_NAME: THISFRAME, INFOPLIST_KEY_CFBundleDisplayName: THISFRAME, INFOPLIST_KEY_CFBundleName: THISFRAME, PRODUCT_BUNDLE_IDENTIFIER: com.thisjellyfix.tvos, CODE_SIGN_ENTITLEMENTS: Apps/tvOS/App.entitlements } }
+    settings: { base: { PRODUCT_NAME: THISFRAME, INFOPLIST_KEY_CFBundleDisplayName: THISFRAME, INFOPLIST_KEY_CFBundleName: THISFRAME, PRODUCT_BUNDLE_IDENTIFIER: com.thisjellyfix.tvos, CODE_SIGN_ENTITLEMENTS: Apps/tvOS/App.entitlements, ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image" } }
 
   Core-visionOS:
     type: framework
