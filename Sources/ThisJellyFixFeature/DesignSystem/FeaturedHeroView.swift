@@ -230,6 +230,10 @@ private struct FeaturedHeroCard: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
+            // Keep the artwork's tap target reachable. This full-card scrim
+            // sits above the image in the ZStack, so it must not intercept
+            // taps intended to open the series detail.
+            .allowsHitTesting(false)
 
             VStack(alignment: .leading, spacing: 10) {
                 Text(displayTitle)
