@@ -118,7 +118,9 @@ struct ListsView: View {
                     onCreated: { Task { await load() } }
                 )
             }
-            .task { await load() }
+            // onAppear (not task): returning from a list must refresh the
+            // rows too, not just the first mount.
+            .onAppear { Task { await load() } }
             .refreshable { await load() }
     }
 
@@ -137,7 +139,8 @@ struct ListsView: View {
                                 playlist: item,
                                 serverURL: serverURL,
                                 token: token,
-                                userId: userId
+                                userId: userId,
+                                onDeleted: { Task { await load() } }
                             )
                         } label: {
                             ListItemCard(

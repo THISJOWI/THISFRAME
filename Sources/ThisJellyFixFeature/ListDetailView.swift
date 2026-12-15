@@ -13,6 +13,9 @@ struct ListDetailView: View {
     let userId: String
 
     @Environment(\.dismiss) private var dismiss
+    /// Called after the playlist was deleted so the parent can refresh its
+    /// list (otherwise the deleted entry stays on screen until relaunch).
+    var onDeleted: (() -> Void)? = nil
 
     @State private var items: [JellyfinMediaItem] = []
     @State private var isLoading = true
@@ -32,13 +35,15 @@ struct ListDetailView: View {
         serverURL: URL,
         token: String,
         userId: String,
-        client: any JellyfinPlaylistProviding = JellyfinPlaylistClient()
+        client: any JellyfinPlaylistProviding = JellyfinPlaylistClient(),
+        onDeleted: (() -> Void)? = nil
     ) {
         self.playlist = playlist
         self.serverURL = serverURL
         self.token = token
         self.userId = userId
         self.client = client
+        self.onDeleted = onDeleted
     }
 
     var body: some View {
@@ -310,6 +315,7 @@ struct ListDetailView: View {
                 serverURL: serverURL,
                 token: token
             )
+            onDeleted?()
             dismiss()
         } catch {
             errorMessage = error.localizedDescription
