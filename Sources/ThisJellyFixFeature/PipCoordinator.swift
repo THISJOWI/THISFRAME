@@ -71,12 +71,19 @@ final class PipCoordinator: NSObject {
     private var autoStartEnabled = true
     private var restoring = false
     private var programmaticStop = false
+    /// AVKit delivers the start delegate callback asynchronously. Remember an
+    /// issued start so teardown can stop it once it becomes active.
+    private var startPending = false
+    private var stopAfterStart = false
+    /// A controller's content source is its player layer. Keep the current
+    /// controller until its PiP window has stopped before installing a new one.
+    private var pendingEngine: AVPlaybackEngine?
 
     private var restoreHandlers: [UUID: (Double) -> Bool] = [:]
     private var closedHandlers: [UUID: () -> Void] = [:]
 
     var isFloating: Bool { floatingVM != nil }
-    var isActive: Bool { windowStarted || isFloating }
+    var isActive: Bool { windowStarted || startPending || isFloating }
     var isWindowActive: Bool { controller?.isPictureInPictureActive ?? false }
 
     /// Layer the root host should embed while floating.
@@ -89,6 +96,16 @@ final class PipCoordinator: NSObject {
     /// Create the controller for the engine's layer. Idempotent.
     func configure(engine: AVPlaybackEngine) {
         guard configuredEngine !== engine else { return }
+        if let controller, controller.isPictureInPictureActive || windowStarted || startPending {
+            pendingEngine = engine
+            TJFLog("pip: defer controller replacement until current window stops")
+            requestStopForPendingReplacement(controller)
+            return
+        }
+        installController(for: engine)
+    }
+
+    private func installController(for engine: AVPlaybackEngine) {
         guard AVPictureInPictureController.isPictureInPictureSupported() else {
             TJFLog("pip: not supported on this device")
             return
@@ -101,6 +118,21 @@ final class PipCoordinator: NSObject {
         self.controller = controller
         configuredEngine = engine
         TJFLog("pip: configured (autoStart=\(autoStartEnabled))")
+    }
+
+    private func requestStopForPendingReplacement(_ controller: AVPictureInPictureController) {
+        if controller.isPictureInPictureActive {
+            programmaticStop = true
+            controller.stopPictureInPicture()
+        } else if startPending {
+            stopAfterStart = true
+        }
+    }
+
+    private func installPendingEngineIfReady() {
+        guard let engine = pendingEngine else { return }
+        pendingEngine = nil
+        installController(for: engine)
     }
 
     /// Gate the system auto-start on the handoff policy: a player the user
@@ -118,6 +150,10 @@ final class PipCoordinator: NSObject {
     /// - Returns: true when the start was issued (or the window is already active).
     @discardableResult
     func start() -> Bool {
+        guard pendingEngine == nil else {
+            TJFLog("pip: start refused — previous window is stopping")
+            return false
+        }
         guard let controller else {
             TJFLog("pip: start refused — no controller")
             return false
@@ -128,6 +164,8 @@ final class PipCoordinator: NSObject {
             return false
         }
         TJFLog("pip: startPictureInPicture")
+        startPending = true
+        stopAfterStart = false
         controller.startPictureInPicture()
         return true
     }
@@ -135,10 +173,14 @@ final class PipCoordinator: NSObject {
     /// Programmatic stop (user returned to the app / new playback starting).
     /// `didStop` skips its close logic for this one.
     func stop() {
-        guard controller?.isPictureInPictureActive == true else { return }
+        guard let controller else { return }
+        if !controller.isPictureInPictureActive {
+            if startPending { stopAfterStart = true }
+            return
+        }
         TJFLog("pip: programmatic stop")
         programmaticStop = true
-        controller?.stopPictureInPicture()
+        controller.stopPictureInPicture()
     }
 
     // MARK: - Floating (fullscreen view gone)
@@ -216,8 +258,12 @@ final class PipCoordinator: NSObject {
         floatingVM = nil
         floatingContext = nil
         windowStarted = false
-        programmaticStop = true
-        controller?.stopPictureInPicture()
+        if let controller, controller.isPictureInPictureActive {
+            programmaticStop = true
+            controller.stopPictureInPicture()
+        } else if startPending {
+            stopAfterStart = true
+        }
         vm.stopSync(reportStop: true)
         detachLayerFromHost()
     }
@@ -304,6 +350,7 @@ extension PipCoordinator: AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerDidStartPictureInPicture(
         _ pictureInPictureController: AVPictureInPictureController
     ) {
+        startPending = false
         windowStarted = true
         TJFLog("pip: window started")
         // Subtitles only: mirror the overlay selection natively so the
@@ -311,13 +358,26 @@ extension PipCoordinator: AVPictureInPictureControllerDelegate {
         // behavior itself is untouched.
         floatingVM?.applyPiPSubtitleMode(active: true)
         liveVM?.applyPiPSubtitleMode(active: true)
+        if stopAfterStart {
+            stopAfterStart = false
+            programmaticStop = true
+            TJFLog("pip: start completed after stop request — stopping immediately")
+            pictureInPictureController.stopPictureInPicture()
+        }
     }
 
     func pictureInPictureController(
         _ pictureInPictureController: AVPictureInPictureController,
         failedToStartPictureInPictureWithError error: Error
     ) {
+        defer { installPendingEngineIfReady() }
+        startPending = false
+        stopAfterStart = false
         TJFLog("pip: failed to start — \(error.localizedDescription)")
+        if programmaticStop {
+            programmaticStop = false
+            return
+        }
         if let vm = floatingVM {
             // The view already left: nothing is playing now. Stop WITH report
             // so the episode's progress is not lost (old watchdog path).
@@ -363,6 +423,9 @@ extension PipCoordinator: AVPictureInPictureControllerDelegate {
     func pictureInPictureControllerDidStopPictureInPicture(
         _ pictureInPictureController: AVPictureInPictureController
     ) {
+        defer { installPendingEngineIfReady() }
+        startPending = false
+        stopAfterStart = false
         windowStarted = false
         if restoring {
             restoring = false

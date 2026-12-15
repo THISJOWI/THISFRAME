@@ -150,6 +150,16 @@ Criterios de aceptación para la fase de solución:
 - no se crean controladores concurrentes activos para motores distintos ni se pierde el callback de restauración;
 - comprobar manualmente en dispositivo físico las versiones iOS objetivo; el test macOS de SwiftPM no cubre AVKit de iOS.
 
-## Estado de conclusión
+## Actualización: defecto encontrado y corrección aplicada
 
-La implementación tiene una base coherente y varias defensas ya instaladas. La hipótesis más útil para validar primero es una carrera de ciclo de vida entre el controlador PiP, el motor/capa y callbacks tardíos, seguida de readiness durante transiciones. No se puede elevar ninguna hipótesis a causa raíz hasta correlacionarla con un caso real fallido. En esta fase no se implementaron cambios de código.
+La inspección posterior encontró un defecto concreto de ciclo de vida en `PipCoordinator`:
+
+1. `startPictureInPicture()` devuelve inmediatamente tras solicitar el inicio, mientras que AVKit entrega `didStart` de forma asíncrona.
+2. Si el reproductor se cierra durante esa ventana, `closeFloating()` podía pedir stop antes de que el controlador estuviera activo y aun así dejar `programmaticStop = true`. No había garantía de que llegase `didStop` para limpiar ese flag.
+3. La siguiente parada real podía entonces interpretarse como programática y saltarse el cierre/report del VM. También podía cambiarse de motor/controlador mientras el controlador anterior todavía tenía PiP activo.
+
+Se corrigió en `PipCoordinator.swift`: se registra el inicio pendiente; un cierre durante el inicio solicita parar al llegar `didStart`; el flag programático solo se establece si hay una parada real o un inicio pendiente; y el controlador para un motor nuevo queda pendiente hasta que el anterior entregue `didStop` o falle al iniciar. Esto elimina la ventana de estado obsoleto y evita reemplazar el controlador que posee la sesión activa.
+
+Este defecto está confirmado por el flujo del código, pero no se pudo reproducir el síntoma en dispositivo para demostrar que explique todos los reportes. La readiness de la capa y variaciones entre versiones siguen como hipótesis secundarias.
+
+Validación realizada: `swiftc -frontend -parse` sobre `PipCoordinator.swift` y `git diff --check` pasaron. El build de iOS se intentó, pero Xcode no pudo resolver las dependencias de Google Cast por falta de acceso de red a GitHub, por lo que la compilación de la rama iOS queda pendiente de un entorno con esas dependencias disponibles. No se añadieron ni ejecutaron tests.
