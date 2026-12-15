@@ -36,6 +36,9 @@ struct MediaCardView: View {
         // Desktop wrap grid: posters read at arm's length, so they scale up
         // from the phone size instead of staying phone-small in a big window.
         isWide ? 320 : 170
+        #elseif os(tvOS)
+        // 10-foot UI: the same poster has to read from the sofa.
+        isWide ? 360 : 220
         #else
         isWide ? 240 : 150
         #endif
