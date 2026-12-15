@@ -106,6 +106,11 @@ struct FeaturedHeroView<Header: View>: View {
             // expands its artwork beyond its own bounds during vertical
             // scrolling, exposing the image's edge/backside.
             .clipped()
+            #if os(tvOS)
+            // Edge-to-edge on the TV: the artwork must reach the screen
+            // sides instead of stopping at the safe-area inset.
+            .ignoresSafeArea(.container, edges: [.horizontal, .top])
+            #endif
             .onAppear {
                 if selectedID == nil { selectedID = items.first?.id }
             }
