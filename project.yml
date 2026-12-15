@@ -19,6 +19,10 @@ settings:
     PRODUCT_NAME: thisjellyfix
     GENERATE_INFOPLIST_FILE: YES
     DEVELOPMENT_TEAM: LSKYSF7629
+    # Shared by app and extension: the Top Shelf extension must carry the
+    # same version as its containing app.
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: "1.0"
     # Without this xcodegen emits no CODE_SIGN_STYLE and xcodebuild treats
     # every target as MANUAL signing → "No profiles for … were found" on
     # device builds (simulator hides it behind CODE_SIGNING_ALLOWED=NO).
@@ -247,7 +251,7 @@ targets:
       base:
         PRODUCT_NAME: TopShelf
         PRODUCT_BUNDLE_IDENTIFIER: com.thisjellyfix.tvos.topshelf
-        INFOPLIST_FILE: Apps/tvOS/TopShelf/Info.plist
+        INFOPLIST_FILE: Apps/tvOS/TopShelf/TopShelf-Info.plist
         CODE_SIGN_ENTITLEMENTS: Apps/tvOS/TopShelf/TopShelf.entitlements
 
   Core-visionOS:
