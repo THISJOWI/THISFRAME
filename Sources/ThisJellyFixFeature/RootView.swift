@@ -18,9 +18,6 @@ import CoreSpotlight
 #if os(iOS)
 import AVFoundation
 #endif
-#if canImport(ThisJellyFixCast)
-import ThisJellyFixCast
-#endif
 
 public struct ThisFrameRootView: View {
     @State private var model = ServerConnectionModel()
@@ -651,16 +648,13 @@ public struct ThisFrameRootView: View {
     #endif
 
     /// Complete sign-out (SEC-03): tear down every surface that would keep the
-    /// session alive (PiP, Cast), drop the in-memory library, revoke the token
+    /// session alive (PiP), drop the in-memory library, revoke the token
     /// server-side and only then remove the credential of THIS server.
     /// Other saved servers keep their own sessions.
     private func performLogout() {
         #if os(iOS)
         PipCoordinator.shared.closeFloating()
         PipCoordinator.shared.stop()
-        #if canImport(ThisJellyFixCast)
-        CastController.shared.disconnect()
-        #endif
         #endif
         authModel.logout()
         // Drop the snapshot so no row from the signed-out account can linger

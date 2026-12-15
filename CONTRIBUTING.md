@@ -16,8 +16,7 @@ Thanks for stopping by. Small focused PRs beat big rewrites.
 
 ## Rules
 
-- Swift 5.10, SwiftUI native. No new third-party deps without prior issue approval (only exception today: Google Cast SDK on iOS).
-- Cast code lives in `Sources/ThisJellyFixCast` and is consumed via `canImport` — never import it unconditionally from shared UI.
+- Swift 5.10, SwiftUI native. No new third-party deps without prior issue approval.
 - Keychain for tokens. Never log tokens, passwords, or full auth headers.
 - Follow existing module boundaries: `Core` = domain, `Networking` = Jellyfin API, `Discovery` = recommenders/downloads, `Feature` = SwiftUI, `Playback` = AV engine.
 - Tests next to change: add/extend `Tests/<Module>Tests` when you touch logic.

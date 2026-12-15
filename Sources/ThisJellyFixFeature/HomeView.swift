@@ -529,7 +529,7 @@ struct HomeView: View {
     // MARK: - Premium home pieces
 
     /// Brand header integrated into the hero artwork. The action pill is the
-    /// same real one used before (settings, cast, downloads) — only its
+    /// same real one used before (settings, downloads) — only its
     /// placement moved, so nothing here is decorative.
     private func heroHeader(onArtwork: Bool) -> some View {
         HStack(spacing: 11) {

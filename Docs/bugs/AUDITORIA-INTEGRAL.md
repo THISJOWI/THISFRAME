@@ -205,7 +205,7 @@ Se confirmaron e implementaron BUG-003, BUG-004, BUG-005, BUG-007, BUG-008, BUG-
 - **Actual / esperado:** actual: sesión y snapshot de biblioteca pueden atravesar el cambio de servidor; esperado: token y datos ligados a un servidor, con invalidación/carga explícita al cambiar y sesión del destino o formulario de login.
 - **Causa y certeza:** confirmada por la combinación de almacenamiento no scoped y selector que solo cambia URL; efecto exacto depende de configuración/servidor.
 - **Solución propuesta:** introducir sesiones por clave canónica de servidor (manteniendo migración de las claves globales como sesión legacy para el servidor coincidente); al seleccionar, invalidar el modelo de biblioteca anterior y resolver la sesión del destino antes de mostrar contenido. No borrar credenciales de otros servidores al cerrar sesión en uno.
-- **Riesgo / pruebas:** alto por migración y datos existentes. El plan por etapas está en `Docs/plans/2026-10-23-auth-server-session-isolation.md`. Probar dos servidores con diferentes usuarios, cambio A→B→A, login parcial, desconexión, logout por servidor y migración desde instalación actual.
+- **Riesgo / pruebas:** alto por migración y datos existentes. El plan por etapas se retiró del repositorio. Probar dos servidores con diferentes usuarios, cambio A→B→A, login parcial, desconexión, logout por servidor y migración desde instalación actual.
 - **Impacto esperado:** evita el fallo de acceso y el cruce de identidades entre servidores, un flujo central dado que la app soporta varios servidores guardados.
 - **Estado:** pendiente; requiere plan de implementación/migración antes de tocar autenticación.
 

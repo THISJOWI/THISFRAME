@@ -387,24 +387,6 @@ struct DetailView: View {
                 actionPill
             }
             #endif
-            #if os(iOS)
-            if let castTarget {
-                ToolbarItem(placement: .topBarTrailing) {
-                    CastMenuItem(
-                        itemId: castTarget.itemId,
-                        title: castTarget.title,
-                        subtitle: castTarget.subtitle,
-                        artworkURL: castTarget.artworkURL,
-                        startTime: castTarget.startTime,
-                        userId: userId,
-                        serverURL: serverURL,
-                        token: token,
-                        compact: true
-                    )
-                    .actionPillBackground()
-                }
-            }
-            #endif
         }
         .sheet(isPresented: $showingAddToList) {
             AddToPlaylistPickerView(
@@ -932,40 +914,6 @@ struct DetailView: View {
     }
 
     // MARK: - Playback
-
-    /// What the Cast action sends: a movie itself, or the episode a series
-    /// should continue with.
-    private struct CastTarget {
-        let itemId: String
-        let title: String
-        let subtitle: String?
-        let artworkURL: URL?
-        let startTime: Double?
-    }
-
-    private var castTarget: CastTarget? {
-        guard let detail else { return nil }
-        if detail.type == "Series" {
-            let episode = episodes.first(where: { ($0.resumePositionSeconds ?? 0) > 0 })
-                ?? nextEpisode
-                ?? episodes.first
-            guard let episode else { return nil }
-            return CastTarget(
-                itemId: episode.id,
-                title: detail.name,
-                subtitle: episode.episodeLabel,
-                artworkURL: JellyfinArtwork.url(for: episode, serverURL: serverURL, shape: .landscape),
-                startTime: episode.resumePositionSeconds
-            )
-        }
-        return CastTarget(
-            itemId: item.id,
-            title: detail.name,
-            subtitle: nil,
-            artworkURL: item.artworkURL(serverURL: serverURL, shape: .landscape),
-            startTime: resumeSeconds(detail)
-        )
-    }
 
     /// Load the detail, then honour a pending Handoff autoplay (once).
     private func loadDetailAndMaybeAutoplay() async {

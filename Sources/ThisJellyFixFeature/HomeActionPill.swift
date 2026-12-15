@@ -1,10 +1,7 @@
 import SwiftUI
 import ThisJellyFixCore
-#if os(iOS)
-import ThisJellyFixCast
-#endif
 
-/// Home action pill: profile avatar + transmit entry (+ downloads when available).
+/// Home action pill: profile avatar (+ downloads when available).
 struct HomeActionPill: View {
     var discovery: DiscoveryModel?
     var userName: String = ""
@@ -13,11 +10,7 @@ struct HomeActionPill: View {
     var userId: String? = nil
     var onLogout: () -> Void = {}
 
-    @State private var showCastPicker = false
     @State private var showProfile = false
-    #if os(iOS)
-    @ObservedObject private var cast = CastController.shared
-    #endif
 
     private var avatarURL: URL? {
         guard let serverURL, let userId, let token, !token.isEmpty else { return nil }
@@ -28,31 +21,6 @@ struct HomeActionPill: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            #if os(iOS)
-            Button {
-                showCastPicker = true
-            } label: {
-                ZStack(alignment: .bottomTrailing) {
-                    CastIcon()
-                        .foregroundStyle(MareaTheme.Colors.crimsonFrame)
-                        .frame(width: 26, height: 20)
-                        .overlay(CastIcon().stroke(MareaTheme.Colors.crimsonFrame, style: StrokeStyle(lineWidth: 2, lineCap: .round)))
-                        .frame(width: 34, height: 34)
-                    if cast.manager.state.isConnected {
-                        Circle()
-                            .fill(MareaTheme.Colors.accent)
-                            .frame(width: 8, height: 8)
-                            .offset(x: -3, y: -3)
-                    }
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Transmitir")
-            .sheet(isPresented: $showCastPicker) {
-                CastDevicePickerSheet()
-            }
-            #endif
-
             #if os(iOS) || os(macOS)
             if let discovery, discovery.hasDownloadService {
                 DownloadsButton(discovery: discovery)

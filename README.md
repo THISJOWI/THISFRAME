@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <code>#jellyfin #swiftui #ios #macos #tvos #visionos #avfoundation #selfhosted #media-client #google-cast #airplay #swift-package-manager</code>
+  <code>#jellyfin #swiftui #ios #macos #tvos #visionos #avfoundation #selfhosted #media-client #airplay #swift-package-manager</code>
 </p>
 
 ## Contents · Índice
@@ -61,10 +61,10 @@
 | La Marea cinematic home | ✅ | ❌ | ❌ |
 | AVFoundation + quality/bitrate cap | ✅ | ✅ | ✅ |
 | Client-side subs overlay | ✅ | — | — |
-| Cast (iOS) + AirPlay + Handoff + PiP | ✅ | partial | partial |
+| AirPlay + Handoff + PiP | ✅ | partial | partial |
 | Downloads queue | ✅ | ✅ | — |
 | \*Arr + TMDB + segments (intro/credits) | ✅ | ❌ | ❌ |
-| Zero deps (except Cast SDK iOS) | ✅ | — | — |
+| Zero third-party deps | ✅ | — | — |
 
 ---
 
@@ -78,12 +78,12 @@
 - **Auth** — server probe (`System/Info/Public`), login with Jellyfin users, Keychain storage, multi-server, user avatar in profile
 - **Library** — grid, detail views, search, favorites, chapters, cast info
 - **Player** — AVFoundation engine, direct play, stream quality picker + bitrate capping, manual resume, client-side subtitle overlay, volume-normalized subs
-- **Living room** — AirPlay route state, Google Cast (iOS only, SDK 4.8.6), Handoff between devices (old device stops when another takes over), PiP with handoff policy
+- **Living room** — AirPlay route state, Handoff between devices (old device stops when another takes over), PiP with handoff policy
 - **Offline** — download queue + coordinator, per-quality download options
 - **Integrations** — \*Arr clients, TMDB metadata provider, Jellyfin segments (intro/credits markers)
 - **System** — Spotlight indexing, App Intents, Handoff activities, Now Playing info
 
-> iOS target doubles as iPadOS. Cast exists only on iOS — Google ships no native macOS/tvOS/visionOS sender SDK.
+> iOS target doubles as iPadOS. AirPlay is provided by the system on every Apple platform.
 
 ### Screenshots
 
@@ -148,21 +148,20 @@ Sources/
   ThisJellyFixDiscovery/   # Discovery, recommenders, downloads, TMDB, *Arr
   ThisJellyFixFeature/     # SwiftUI: Marea UI, login, library, player, settings
   ThisJellyFixPlayback/    # AVPlaybackEngine, NowPlaying, AirPlay state
-  ThisJellyFixCast/        # Google Cast wrapper (iOS only, canImport-gated)
 Tests/           # Matching *Tests targets per module
 Docs/            # specs/, plans/, COMPATIBILITY.md
 ```
 
 ### Compatibility
 
-See [Docs/COMPATIBILITY.md](Docs/COMPATIBILITY.md) for the universal-engine decision and license strategy (zero external deps except Cast SDK on iOS).
+See [Docs/COMPATIBILITY.md](Docs/COMPATIBILITY.md) for the universal-engine decision and license strategy (zero external deps).
 
 ### Roadmap
 
 - [x] Server discovery + login + Keychain
 - [x] Library, search, favorites, detail
 - [x] AVFoundation player + quality picker + subs overlay
-- [x] Cast (iOS), AirPlay, Handoff, PiP
+- [x] AirPlay, Handoff, PiP
 - [x] Downloads
 - [ ] Offline playback hardening
 - [ ] visionOS spatial polish
@@ -188,12 +187,12 @@ PRs welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), open an issue first for bi
 - **Auth** — probe de servidor (`System/Info/Public`), login con usuarios Jellyfin, Keychain, multiservidor, foto de usuario en perfil
 - **Biblioteca** — parrilla, detalle, búsqueda, favoritos, capítulos, reparto
 - **Reproductor** — motor AVFoundation, reproducción directa, selector de calidad + límite de bitrate, resume manual, subtítulos overlay lado cliente
-- **Salón** — AirPlay, Google Cast (solo iOS, SDK 4.8.6), Handoff entre dispositivos (el anterior se detiene), PiP con política de handoff
+- **Salón** — AirPlay, Handoff entre dispositivos (el anterior se detiene), PiP con política de handoff
 - **Offline** — cola de descargas con opciones por calidad
 - **Integraciones** — clientes \*Arr, metadatos TMDB, marcadores de segmentos (intro/créditos)
 - **Sistema** — indexado Spotlight, App Intents, Handoff, Now Playing
 
-> El destino iOS cubre iPhone + iPad. Cast solo en iOS: Google no publica SDK sender para macOS/tvOS/visionOS.
+> El destino iOS cubre iPhone + iPad. AirPlay lo proporciona el sistema en todas las plataformas Apple.
 
 ### Capturas
 
@@ -223,7 +222,7 @@ Igual que el árbol de arriba: `Apps/` por plataforma, `Sources/` por módulo, `
 
 ### Compatibilidad
 
-Ver [Docs/COMPATIBILITY.md](Docs/COMPATIBILITY.md) — decisión de motor universal y estrategia de licencia (cero dependencias salvo Cast en iOS).
+Ver [Docs/COMPATIBILITY.md](Docs/COMPATIBILITY.md) — decisión de motor universal y estrategia de licencia (cero dependencias externas).
 
 ### Roadmap
 
@@ -237,7 +236,7 @@ Igual que arriba. PRs bienvenidos — lee [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Topics sugeridos (ya aplicados con `gh repo edit`, verifica en About → ⚙️)
 
-`jellyfin`, `swiftui`, `ios`, `macos`, `tvos`, `visionos`, `avfoundation`, `selfhosted`, `media-client`, `google-cast`, `airplay`, `swift-package-manager`, `marea`, `jellyfin-client`
+`jellyfin`, `swiftui`, `ios`, `macos`, `tvos`, `visionos`, `avfoundation`, `selfhosted`, `media-client`, `airplay`, `swift-package-manager`, `marea`, `jellyfin-client`
 
 ---
 
@@ -253,8 +252,8 @@ Planned. Track [releases](https://github.com/THISJOWI/THISJELLYFIX/releases). Pl
 **Why no video in simulator? / ¿Por qué falla vídeo en simulador?**
 DRM/codec limits. Test direct play on device.
 
-**Cast on macOS/tvOS?**
-No — Google ships sender SDK for iOS only. macOS/tvOS use AirPlay + Handoff.
+**How do I send playback to a TV? / ¿Cómo envío la reproducción a una TV?**
+AirPlay from the player's route picker (Apple TV, AirPlay speakers) or Handoff between your devices. / Usa AirPlay desde el selector de rutas del reproductor (Apple TV, altavoces AirPlay) o Handoff entre tus dispositivos.
 
 **Where are tokens? / ¿Dónde van tokens?**
 Keychain only (`KeychainStore`, `SavedServersStore`). Never logged.

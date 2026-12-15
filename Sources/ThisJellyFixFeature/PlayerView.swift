@@ -349,25 +349,6 @@ struct PlayerView: View {
             Label("Subtítulos", systemImage: "text.bubble")
         }
 
-        #if os(iOS)
-        Divider()
-        Button {
-            if viewModel.isCastConnected {
-                Task { await viewModel.castCurrentItem() }
-            } else {
-                viewModel.showCastPicker = true
-            }
-        } label: {
-            Label {
-                Text(viewModel.isCastConnected ? "Google Cast conectado" : "Google Cast")
-            } icon: {
-                CastIcon()
-                    .stroke(.primary, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                    .frame(width: 18, height: 14)
-            }
-        }
-        #endif
-
         if viewModel.hasPreviousEpisode || viewModel.hasNextEpisode {
             Divider()
         }
@@ -600,31 +581,6 @@ struct PlayerView: View {
                     }
                     .buttonStyle(.plain)
                     .transition(.opacity)
-                }
-                #endif
-                #if os(iOS)
-                // Cast: emitiendo (con nombre del dispositivo) o error.
-                // Muestra SIEMPRE la salida activa — impide que el usuario
-                // crea que sigue viendo en el iPhone cuando no es así.
-                if viewModel.isCastEmitting,
-                   let name = viewModel.castController?.sessionState.lastDeviceName {
-                    Label("Transmitiendo a \(name)", systemImage: "tv.badge.waveform")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(.black.opacity(0.6), in: Capsule())
-                        .padding(.top, viewModel.isAirPlayConnecting ? 100 : 56)
-                        .transition(.opacity)
-                } else if let message = viewModel.castMessage {
-                    Label(message, systemImage: "tv.badge.exclamationmark")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 8)
-                        .background(.red.opacity(0.75), in: Capsule())
-                        .padding(.top, 56)
-                        .transition(.opacity)
                 }
                 #endif
             }
@@ -860,9 +816,6 @@ struct PlayerView: View {
                 episodeListView
             }
         }
-        #if os(iOS)
-        .modifier(CastPickerSheetModifier(viewModel: viewModel))
-        #endif
     }
 
     // MARK: - Fit / fill gestures
@@ -1357,9 +1310,9 @@ private struct ControlsOverlay: View {
 
             // Top-right cluster, deliberately reduced to the three essentials:
             // PiP, favorite and the real AirPlay route picker. Everything else
-            // (quality, speed, audio, subtitles, Google Cast) lives in the
-            // player's context menu, so the functionality stays reachable
-            // without adding visible chrome.
+            // (quality, speed, audio, subtitles) lives in the player's context
+            // menu, so the functionality stays reachable without adding
+            // visible chrome.
             HStack(spacing: 6) {
                 #if os(macOS)
                 // macOS equivalent of the PiP slot: the window control.
@@ -1397,32 +1350,6 @@ private struct ControlsOverlay: View {
                     .frame(width: 40, height: 40)
                     .background(.black.opacity(0.4), in: Circle())
                     .accessibilityLabel("AirPlay")
-                #endif
-
-                #if os(iOS)
-                Button {
-                    if viewModel.isCastConnected {
-                        Task { await viewModel.castCurrentItem() }
-                    } else {
-                        viewModel.showCastPicker = true
-                    }
-                } label: {
-                    ZStack(alignment: .bottomTrailing) {
-                        CastIcon()
-                            .stroke(.white, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                            .frame(width: 20, height: 16)
-                        if viewModel.isCastConnected {
-                            Circle()
-                                .fill(MareaTheme.Colors.accent)
-                                .frame(width: 6, height: 6)
-                                .offset(x: 2, y: 2)
-                        }
-                    }
-                    .frame(width: 40, height: 40)
-                    .background(.black.opacity(0.4), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Transmitir con Google Cast")
                 #endif
 
                 Menu {
@@ -1899,39 +1826,6 @@ private struct PlaybackSettingsSheet: View {
                         )
                     }
                 }
-
-                #if os(iOS)
-                Section("Transmisión") {
-                    Button {
-                        if viewModel.isCastConnected {
-                            Task { await viewModel.castCurrentItem() }
-                            dismiss()
-                        } else {
-                            dismiss()
-                            viewModel.showCastPicker = true
-                        }
-                    } label: {
-                        HStack {
-                            Label {
-                                Text(viewModel.isCastConnected ? "Google Cast (Conectado)" : "Google Cast")
-                            } icon: {
-                                CastIcon()
-                                    .stroke(.primary, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                                    .frame(width: 18, height: 14)
-                            }
-                            Spacer()
-                            if viewModel.isCastConnected {
-                                Image(systemName: "checkmark").foregroundStyle(MareaTheme.Colors.accent)
-                            } else {
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.bold())
-                                    .foregroundStyle(.tertiary)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-                #endif
             }
             .navigationTitle("Reproducción")
             #if os(iOS)
@@ -2586,35 +2480,6 @@ struct PipLayerHostView: UIViewRepresentable {
         } else {
             layer.frame = uiView.bounds
         }
-    }
-}
-#endif
-
-#if os(iOS)
-/// Sheet del selector de Cast, extraído de la cadena principal del player:
-/// la ViewBuilder del overlay ya es enorme y el type-checker se agotaba con
-/// el modifier inline. La lógica vive aquí: al conectar desde el selector,
-/// el contenido actual se lanza al receptor (conectar solo no emite); un
-/// fallo de conexión cierra el sheet y se muestra como cápsula de estado.
-struct CastPickerSheetModifier: ViewModifier {
-    @Bindable var viewModel: PlayerViewModel
-
-    func body(content: Content) -> some View {
-        content
-            .sheet(isPresented: $viewModel.showCastPicker) {
-                CastDevicePickerSheet()
-                    .onChange(of: viewModel.castController?.isConnected == true) { _, connected in
-                        if connected {
-                            viewModel.showCastPicker = false
-                            Task { await viewModel.castCurrentItem() }
-                        }
-                    }
-                    .onChange(of: viewModel.castController?.sessionState.phase) { _, phase in
-                        if case .failed = phase {
-                            viewModel.showCastPicker = false
-                        }
-                    }
-            }
     }
 }
 #endif
