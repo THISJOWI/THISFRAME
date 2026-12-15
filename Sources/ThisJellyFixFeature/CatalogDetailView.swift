@@ -239,16 +239,20 @@ struct CatalogDetailView: View {
     private var heroActions: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
+                // Info (why requesting is unavailable) → add to list → trailer.
+                if !item.isInLibrary, !(discovery?.hasDownloadService ?? false) {
+                    providerHint
+                }
+                if serverURL != nil, token != nil, userId != nil {
+                    heroIconButton("text.badge.plus", label: "Añadir a lista") {
+                        showAddToList = true
+                    }
+                }
                 YouTubeTrailerButton(
                     title: item.title,
                     tmdbId: item.tmdbId,
                     kind: item.kind
                 )
-                // The info button lives beside the trailer: it explains why
-                // requesting is unavailable, and toggles on/off.
-                if !item.isInLibrary, !(discovery?.hasDownloadService ?? false) {
-                    providerHint
-                }
             }
             HStack(spacing: 12) {
             if item.isInLibrary {
@@ -273,14 +277,6 @@ struct CatalogDetailView: View {
                 }
                 .buttonStyle(.plain)
                 .disabled(isSubmitting)
-            }
-            if serverURL != nil, token != nil, userId != nil {
-                Button {
-                    showAddToList = true
-                } label: {
-                    heroCapsule("Añadir a lista", icon: "text.badge.plus", filled: false)
-                }
-                .buttonStyle(.plain)
             }
             }
         }
@@ -327,12 +323,7 @@ struct CatalogDetailView: View {
             Button {
                 toggleProviderHint()
             } label: {
-                Image(systemName: "info.circle")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.white)
-                    .padding(10)
-                    .background(.black.opacity(0.3), in: Circle())
-                    .overlay(Circle().strokeBorder(.white.opacity(0.24), lineWidth: 0.5))
+                heroIconLabel("info.circle")
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Por qué no puedo solicitarlo")
@@ -350,6 +341,28 @@ struct CatalogDetailView: View {
                     .transition(.opacity.combined(with: .move(edge: .leading)))
             }
         }
+    }
+
+    /// Icon-only hero action: a translucent disc that reads on any artwork.
+    private func heroIconLabel(_ icon: String) -> some View {
+        Image(systemName: icon)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(10)
+            .background(.black.opacity(0.3), in: Circle())
+            .overlay(Circle().strokeBorder(.white.opacity(0.24), lineWidth: 0.5))
+    }
+
+    private func heroIconButton(
+        _ icon: String,
+        label: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            heroIconLabel(icon)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     /// The hint stays until the button is tapped again.
