@@ -54,24 +54,32 @@ public struct JellyfinServerDiscovery: JellyfinServerDiscovering {
 
         // Short receive timeout: the loop below re-checks the deadline so a
         // silent network never blocks longer than requested.
-        var receiveTimeout = timeval(tv_sec: 0, tv_usec: 300_000)
+        var receiveTimeout = timeval(tv_sec: 0, tv_usec: 250_000)
         setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &receiveTimeout, socklen_t(MemoryLayout<timeval>.size))
 
-        var target = sockaddr_in()
-        target.sin_family = sa_family_t(AF_INET)
-        target.sin_port = udpPort.bigEndian
-        target.sin_addr = in_addr(s_addr: INADDR_BROADCAST)
-
         let message = Array(probeMessage.utf8)
-        let sent = message.withUnsafeBytes { bytes in
-            withUnsafePointer(to: &target) { pointer in
-                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
-                    sendto(fd, bytes.baseAddress, bytes.count, 0, address,
-                           socklen_t(MemoryLayout<sockaddr_in>.size))
+
+        // One probe per interface broadcast address: 255.255.255.255 is
+        // dropped by many routers/phones, while 192.168.x.255 always reaches
+        // the LAN the device is actually on.
+        func probe() {
+            for address in broadcastAddresses() {
+                var target = sockaddr_in()
+                target.sin_family = sa_family_t(AF_INET)
+                target.sin_port = udpPort.bigEndian
+                target.sin_addr = address
+                _ = message.withUnsafeBytes { bytes in
+                    withUnsafePointer(to: &target) { pointer in
+                        pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sockaddrPointer in
+                            sendto(fd, bytes.baseAddress, bytes.count, 0, sockaddrPointer,
+                                   socklen_t(MemoryLayout<sockaddr_in>.size))
+                        }
+                    }
                 }
             }
         }
-        guard sent >= 0 else { return [] }
+
+        probe()
 
         var found: [String: DiscoveredServer] = [:]
         var buffer = [UInt8](repeating: 0, count: 8192)
@@ -79,18 +87,11 @@ public struct JellyfinServerDiscovery: JellyfinServerDiscovering {
         var lastProbe = Date()
 
         while Date() < deadline {
-            // Re-probe once mid-window: a single lost datagram would
-            // otherwise leave the list empty.
-            if Date().timeIntervalSince(lastProbe) > 1 {
+            // Re-probe periodically: a single lost datagram would otherwise
+            // leave the list empty.
+            if Date().timeIntervalSince(lastProbe) > 0.75 {
                 lastProbe = Date()
-                _ = message.withUnsafeBytes { bytes in
-                    withUnsafePointer(to: &target) { pointer in
-                        pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { address in
-                            sendto(fd, bytes.baseAddress, bytes.count, 0, address,
-                                   socklen_t(MemoryLayout<sockaddr_in>.size))
-                        }
-                    }
-                }
+                probe()
             }
 
             var source = sockaddr_in()
@@ -114,6 +115,35 @@ public struct JellyfinServerDiscovery: JellyfinServerDiscovering {
         return found.values.sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
+    }
+
+    /// Every IPv4 broadcast address of an up interface, plus the limited
+    /// broadcast as a last resort.
+    private static func broadcastAddresses() -> [in_addr] {
+        var addresses: [in_addr] = [in_addr(s_addr: INADDR_BROADCAST)]
+        var seen: Set<UInt32> = [UInt32(INADDR_BROADCAST)]
+
+        var interfaces: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&interfaces) == 0, let first = interfaces else { return addresses }
+        defer { freeifaddrs(interfaces) }
+
+        var pointer: UnsafeMutablePointer<ifaddrs>? = first
+        while let current = pointer {
+            defer { pointer = current.pointee.ifa_next }
+            let flags = Int32(current.pointee.ifa_flags)
+            guard flags & IFF_UP != 0,
+                  flags & IFF_BROADCAST != 0,
+                  let address = current.pointee.ifa_addr,
+                  address.pointee.sa_family == UInt8(AF_INET),
+                  let destination = current.pointee.ifa_dstaddr
+            else { continue }
+
+            let broadcast = destination
+                .withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr.s_addr }
+            guard broadcast != 0, seen.insert(broadcast).inserted else { continue }
+            addresses.append(in_addr(s_addr: broadcast))
+        }
+        return addresses
     }
     #else
     private static func broadcast(timeout: TimeInterval) -> [DiscoveredServer] { [] }

@@ -122,8 +122,10 @@ struct RowSection: View {
     private func card(for item: JellyfinMediaItem, index: Int) -> some View {
         let card = cardView(for: item, index: index)
 
-        if item.type == "Episode" || item.type == "Movie", let onPlayDirect {
-            // Direct playback — no DetailView in between.
+        if item.type == "Episode", let onPlayDirect {
+            // Episodes still start playback directly (resume / next up).
+            // Movies open their detail sheet instead: pressing a poster
+            // must show cast, synopsis and actions, never start a video.
             Button { onPlayDirect(item) } label: { card }
                 .mareaCardButtonStyle()
         } else {

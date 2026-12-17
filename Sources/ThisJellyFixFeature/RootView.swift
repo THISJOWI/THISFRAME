@@ -750,9 +750,6 @@ final class ServerConnectionModel {
     var isConnecting = false
     var errorMessage: String?
     var server: JellyfinServer?
-    /// Server that was active before "Cambiar de servidor": the connection
-    /// screen offers a way back to it after an accidental switch.
-    private(set) var previousServer: JellyfinServer?
     /// Lista persistente de dominios (fuente de verdad del selector).
     var savedServers: [JellyfinServer] = []
 
@@ -818,7 +815,6 @@ final class ServerConnectionModel {
             // Resolver identidad estable (conserva id existente si era duplicado).
             let key = SavedServersStore.dedupeKey(for: url)
             server = savedServers.first(where: { SavedServersStore.dedupeKey(for: $0.baseURL) == key }) ?? newServer
-            previousServer = nil
             address = ""
         } catch {
             errorMessage = error.localizedDescription
@@ -827,7 +823,6 @@ final class ServerConnectionModel {
 
     /// Selecciona un servidor guardado sin re-probar (ya validado al añadir).
     func select(_ saved: JellyfinServer) {
-        previousServer = nil
         server = saved
         address = ""
         errorMessage = nil
@@ -837,13 +832,6 @@ final class ServerConnectionModel {
             TJFLog("servers: no se pudo marcar actual — \(error.localizedDescription)")
             errorMessage = "No se pudo seleccionar el servidor: \(error.localizedDescription)"
         }
-    }
-
-    /// "Volver" from the connection screen: restores the server the user came
-    /// from, without re-probing it (its session is already stored).
-    func returnToPreviousServer() {
-        guard let previousServer else { return }
-        select(previousServer)
     }
 
     func removeSavedServer(id: JellyfinServer.ID) {
@@ -879,8 +867,6 @@ final class ServerConnectionModel {
     }
 
     func disconnect() {
-        // Remember what we leave so the connection screen can offer "Volver".
-        previousServer = server
         // Solo limpia la selección en memoria + la marca de "actual".
         // La LISTA guardada se conserva (no es un "olvidar todo").
         server = nil
@@ -917,12 +903,20 @@ private struct ServerConnectionView: View {
             == SavedServersStore.dedupeKey(for: saved.baseURL)
     }
 
-    /// Broadcast scan: fills the "En tu red" list. Auto-runs once on appear.
+    /// Broadcast scan: fills the "En tu red" list. Results accumulate across
+    /// passes so a slow answer from one server is never dropped by a retry.
     private func scan() async {
         guard !isDiscovering else { return }
         isDiscovering = true
         defer { isDiscovering = false }
-        discovered = await discoveryService.discover(timeout: 2.5)
+        let found = await discoveryService.discover(timeout: 2.5)
+        var byURL = Dictionary(
+            uniqueKeysWithValues: discovered.map { ($0.url.absoluteString.lowercased(), $0) }
+        )
+        for server in found { byURL[server.url.absoluteString.lowercased()] = server }
+        discovered = byURL.values.sorted {
+            $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
     }
 
     /// Tapping a discovered server reuses the normal connect path (probe +
@@ -935,19 +929,6 @@ private struct ServerConnectionView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
-                if let previous = model.previousServer {
-                    HStack {
-                        Button {
-                            model.returnToPreviousServer()
-                        } label: {
-                            Label("Volver a \(previous.name)", systemImage: "chevron.left")
-                        }
-                        .buttonStyle(.bordered)
-                        Spacer()
-                    }
-                    .frame(maxWidth: 440)
-                }
-
                 Image("AppIcon")
                     .resizable()
                     .aspectRatio(contentMode: .fit)
@@ -970,105 +951,6 @@ private struct ServerConnectionView: View {
                             .padding(.top, 2)
                     }
                 }
-
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack {
-                        Label("En tu red", systemImage: "network")
-                            .font(.headline)
-                        Spacer()
-                        Button {
-                            Task { await scan() }
-                        } label: {
-                            if isDiscovering {
-                                ProgressView().controlSize(.small)
-                            } else {
-                                Label("Buscar", systemImage: "arrow.clockwise")
-                                    .font(.caption.weight(.semibold))
-                            }
-                        }
-                        .buttonStyle(.borderless)
-                        .tint(MareaTheme.Colors.accent)
-                        .disabled(isDiscovering)
-                    }
-
-                    if newServers.isEmpty {
-                        Text(isDiscovering
-                            ? "Buscando servidores Jellyfin en la red…"
-                            : "No se ha encontrado ningún servidor. Comprueba que estás en la misma red y que el servidor está encendido.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        ForEach(newServers) { found in
-                            Button {
-                                connect(to: found)
-                            } label: {
-                                HStack(spacing: 12) {
-                                    Image(systemName: "server.rack")
-                                        .foregroundStyle(MareaTheme.Colors.accentText)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(found.name)
-                                            .font(.subheadline.weight(.semibold))
-                                            .foregroundStyle(.primary)
-                                        Text(found.url.absoluteString)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "arrow.right.circle.fill")
-                                        .foregroundStyle(MareaTheme.Colors.accent)
-                                }
-                                .padding(12)
-                                .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 12))
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(model.isConnecting)
-                        }
-                    }
-                }
-                .frame(maxWidth: 440)
-                .task {
-                    guard !didAutoScan else { return }
-                    didAutoScan = true
-                    await scan()
-                }
-
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(model.savedServers.isEmpty ? "Servidor Jellyfin" : "Añadir otro servidor")
-                        .font(.headline)
-                    TextField("https://jellyfin.example.com", text: $model.address)
-                        .textContentType(.URL)
-                        #if os(iOS)
-                        .keyboardType(.URL)
-                        .autocapitalization(.none)
-                        #endif
-                        .disableAutocorrection(true)
-                        .padding(12)
-                        .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 12))
-                        .submitLabel(.go)
-                        .onSubmit { Task { await model.connect() } }
-
-                    if let errorMessage = model.errorMessage {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(.orange)
-                    }
-                }
-                .frame(maxWidth: 440)
-
-                Button {
-                    Task { await model.connect() }
-                } label: {
-                    if model.isConnecting {
-                        ProgressView().tint(.black)
-                    } else {
-                        Text(model.savedServers.isEmpty ? "Conectar" : "Añadir servidor")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(MareaTheme.Colors.accent)
-                .disabled(model.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isConnecting)
 
                 if !model.savedServers.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
@@ -1130,6 +1012,114 @@ private struct ServerConnectionView: View {
                     }
                     .frame(maxWidth: 440)
                 }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Label("En tu red", systemImage: "network")
+                            .font(.headline)
+                        Spacer()
+                        Button {
+                            Task { await scan() }
+                        } label: {
+                            if isDiscovering {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Label("Buscar", systemImage: "arrow.clockwise")
+                                    .font(.caption.weight(.semibold))
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .tint(MareaTheme.Colors.accent)
+                        .disabled(isDiscovering)
+                    }
+
+                    if newServers.isEmpty {
+                        Text(isDiscovering
+                            ? "Buscando servidores Jellyfin en la red…"
+                            : (discovered.isEmpty
+                                ? "No se ha encontrado ningún servidor. Comprueba que estás en la misma red, que el servidor está encendido y que la app tiene permiso de Red local."
+                                : "Los servidores encontrados ya están en la lista de abajo."))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        ForEach(newServers) { found in
+                            Button {
+                                connect(to: found)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "server.rack")
+                                        .foregroundStyle(MareaTheme.Colors.accentText)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(found.name)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text(found.url.absoluteString)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "arrow.right.circle.fill")
+                                        .foregroundStyle(MareaTheme.Colors.accent)
+                                }
+                                .padding(12)
+                                .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 12))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(model.isConnecting)
+                        }
+                    }
+                }
+                .frame(maxWidth: 440)
+                .task {
+                    guard !didAutoScan else { return }
+                    didAutoScan = true
+                    await scan()
+                    // The local-network permission prompt may still be on
+                    // screen during the first pass: retry once it is gone.
+                    if newServers.isEmpty {
+                        try? await Task.sleep(for: .seconds(2))
+                        await scan()
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(model.savedServers.isEmpty ? "Servidor Jellyfin" : "Añadir otro servidor")
+                        .font(.headline)
+                    TextField("https://jellyfin.example.com", text: $model.address)
+                        .textContentType(.URL)
+                        #if os(iOS)
+                        .keyboardType(.URL)
+                        .autocapitalization(.none)
+                        #endif
+                        .disableAutocorrection(true)
+                        .padding(12)
+                        .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 12))
+                        .submitLabel(.go)
+                        .onSubmit { Task { await model.connect() } }
+
+                    if let errorMessage = model.errorMessage {
+                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                }
+                .frame(maxWidth: 440)
+
+                Button {
+                    Task { await model.connect() }
+                } label: {
+                    if model.isConnecting {
+                        ProgressView().tint(.black)
+                    } else {
+                        Text(model.savedServers.isEmpty ? "Conectar" : "Añadir servidor")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(MareaTheme.Colors.accent)
+                .disabled(model.address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.isConnecting)
+
             }
             .padding(32)
         }

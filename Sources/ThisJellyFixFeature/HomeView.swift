@@ -655,9 +655,9 @@ struct HomeView: View {
         guard let media = item.media else { return }
         if let episode = item.resumeEpisode {
             directItem = episode
-        } else if media.type == "Movie" {
-            directItem = media
         } else {
+            // Movies open their detail screen too (cast, synopsis, actions),
+            // exactly like series: the hero never starts a video by itself.
             navigationPath.append(media)
         }
     }
