@@ -165,10 +165,15 @@ struct ControlsOverlay: View {
                     .accessibilityLabel("AirPlay")
                 #endif
 
-                clusterButton("slider.horizontal.3", action: onShowSettings)
-                    .accessibilityLabel("Ajustes de reproducción")
-
                 Menu {
+                    // Single settings surface: the standalone slider button
+                    // duplicated what this menu already offered.
+                    Button {
+                        onShowSettings()
+                    } label: {
+                        Label("Ajustes de reproducción", systemImage: "slider.horizontal.3")
+                    }
+                    Divider()
                     Menu {
                         ForEach(StreamQuality.allCases) { quality in
                             Button {

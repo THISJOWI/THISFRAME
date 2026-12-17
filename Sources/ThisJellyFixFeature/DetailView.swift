@@ -569,38 +569,40 @@ struct DetailView: View {
                 Task { await playMovie(detail) }
             }
         } label: {
-            HStack(spacing: isSeries ? 8 : 12) {
+            // One capsule for both kinds: a movie and a series must read as
+            // the same screen (the only difference is what the action does).
+            HStack(spacing: 8) {
                 ZStack {
                     Circle()
                         .fill(.white.opacity(0.18))
-                        .frame(width: isSeries ? 28 : 36, height: isSeries ? 28 : 36)
+                        .frame(width: 28, height: 28)
                     if isPreparingPlayback {
                         ProgressView()
                             .controlSize(.small)
                             .tint(.white)
                     } else {
                         Image(systemName: heroPrimaryIcon(detail: detail))
-                            .font(.system(size: isSeries ? 12 : 14, weight: .bold))
+                            .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(.white)
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(isPreparingPlayback ? "Preparando…" : heroPrimaryLabel(detail: detail))
-                        .font(isSeries ? .subheadline.weight(.semibold) : .headline)
+                        .font(.subheadline.weight(.semibold))
                     if !isPreparingPlayback, let line = heroPrimaryDetailLine(detail: detail) {
                         Text(line)
-                            .font(isSeries ? .caption2.weight(.medium) : .caption.weight(.medium))
+                            .font(.caption2.weight(.medium))
                             .foregroundStyle(.white.opacity(0.82))
                             .lineLimit(1)
                     }
                 }
             }
             .foregroundStyle(.white)
-            .padding(.leading, isSeries ? 6 : 8)
-            .padding(.trailing, isSeries ? 14 : 18)
-            .padding(.vertical, isSeries ? 5 : 7)
-            .frame(minWidth: isSeries ? 130 : 170, minHeight: isSeries ? 42 : 52)
+            .padding(.leading, 6)
+            .padding(.trailing, 14)
+            .padding(.vertical, 5)
+            .frame(minWidth: 130, minHeight: 42)
             .background(MareaTheme.Colors.accent, in: Capsule())
             .overlay(alignment: .bottomLeading) {
                 if let fraction = heroProgressFraction(detail: detail) {

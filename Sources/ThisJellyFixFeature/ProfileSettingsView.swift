@@ -17,6 +17,9 @@ struct ProfileSettingsView: View {
     var showsDoneButton: Bool = true
 
     @Environment(\.dismiss) private var dismiss
+    /// Present when the account screen is hosted under the app root (iOS,
+    /// macOS, tvOS). The downloads entry only exists where DownloadsView does.
+    @Environment(DiscoveryModel.self) private var discovery: DiscoveryModel?
 
     @State private var profile: JellyfinUserProfile?
     @State private var displayName: String = ""
@@ -83,6 +86,12 @@ struct ProfileSettingsView: View {
                         if let serverURL, let token, let userId {
                             organizationGroup(serverURL: serverURL, token: token, userId: userId)
                         }
+
+                        #if os(iOS) || os(macOS)
+                        if let discovery {
+                            downloadsGroup(discovery: discovery)
+                        }
+                        #endif
 
                         advancedGroup
 
@@ -300,6 +309,10 @@ struct ProfileSettingsView: View {
                         userId: userId,
                         embedded: true
                     )
+                    // The embedded favorites already inset their own content;
+                    // this extra margin gives the profile destination the
+                    // same airy side spacing as the rest of the account rows.
+                    .padding(.horizontal, 12)
                 }
                 .background(MareaTheme.Colors.background)
                 .navigationTitle("Favoritos")
@@ -326,6 +339,26 @@ struct ProfileSettingsView: View {
             .buttonStyle(.plain)
         }
     }
+
+    #if os(iOS) || os(macOS)
+    /// Downloads live in the account screen too, not only behind the Home
+    /// toolbar button: the queue is something the user checks from Perfil.
+    private func downloadsGroup(discovery: DiscoveryModel) -> some View {
+        group("Descargas") {
+            NavigationLink {
+                DownloadsView()
+                    .environment(discovery)
+            } label: {
+                settingsRowLabel(
+                    icon: "arrow.down.circle",
+                    title: "Descargas",
+                    subtitle: "Cola y progreso de Radarr/Sonarr"
+                )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+    #endif
 
     /// A titled grouped card. The only decoration is the group title; rows
     /// inside are native-looking and separated by dividers.

@@ -899,6 +899,39 @@ final class ServerConnectionModel {
 private struct ServerConnectionView: View {
     @Bindable var model: ServerConnectionModel
 
+    /// Servers answering the LAN broadcast discovery (Jellyfin UDP 7359).
+    @State private var discovered: [DiscoveredServer] = []
+    @State private var isDiscovering = false
+    @State private var didAutoScan = false
+    private let discoveryService: any JellyfinServerDiscovering = JellyfinServerDiscovery()
+
+    /// Announcements not already in the saved list (same normalized URL).
+    private var newServers: [DiscoveredServer] {
+        let saved = Set(model.savedServers.map { SavedServersStore.dedupeKey(for: $0.baseURL) })
+        return discovered.filter { !saved.contains(SavedServersStore.dedupeKey(for: $0.url)) }
+    }
+
+    private func isCurrent(_ saved: JellyfinServer) -> Bool {
+        guard let current = model.server else { return false }
+        return SavedServersStore.dedupeKey(for: current.baseURL)
+            == SavedServersStore.dedupeKey(for: saved.baseURL)
+    }
+
+    /// Broadcast scan: fills the "En tu red" list. Auto-runs once on appear.
+    private func scan() async {
+        guard !isDiscovering else { return }
+        isDiscovering = true
+        defer { isDiscovering = false }
+        discovered = await discoveryService.discover(timeout: 2.5)
+    }
+
+    /// Tapping a discovered server reuses the normal connect path (probe +
+    /// persist + dedupe), so it behaves exactly like a typed address.
+    private func connect(to found: DiscoveredServer) {
+        model.address = found.url.absoluteString
+        Task { await model.connect() }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 22) {
@@ -936,6 +969,69 @@ private struct ServerConnectionView: View {
                             .multilineTextAlignment(.center)
                             .padding(.top, 2)
                     }
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Label("En tu red", systemImage: "network")
+                            .font(.headline)
+                        Spacer()
+                        Button {
+                            Task { await scan() }
+                        } label: {
+                            if isDiscovering {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Label("Buscar", systemImage: "arrow.clockwise")
+                                    .font(.caption.weight(.semibold))
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .tint(MareaTheme.Colors.accent)
+                        .disabled(isDiscovering)
+                    }
+
+                    if newServers.isEmpty {
+                        Text(isDiscovering
+                            ? "Buscando servidores Jellyfin en la red…"
+                            : "No se ha encontrado ningún servidor. Comprueba que estás en la misma red y que el servidor está encendido.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        ForEach(newServers) { found in
+                            Button {
+                                connect(to: found)
+                            } label: {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "server.rack")
+                                        .foregroundStyle(MareaTheme.Colors.accentText)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(found.name)
+                                            .font(.subheadline.weight(.semibold))
+                                            .foregroundStyle(.primary)
+                                        Text(found.url.absoluteString)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "arrow.right.circle.fill")
+                                        .foregroundStyle(MareaTheme.Colors.accent)
+                                }
+                                .padding(12)
+                                .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 12))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(model.isConnecting)
+                        }
+                    }
+                }
+                .frame(maxWidth: 440)
+                .task {
+                    guard !didAutoScan else { return }
+                    didAutoScan = true
+                    await scan()
                 }
 
                 VStack(alignment: .leading, spacing: 10) {
@@ -979,17 +1075,35 @@ private struct ServerConnectionView: View {
                         Text("Servidores guardados")
                             .font(.headline)
                         ForEach(model.savedServers) { saved in
+                            let current = isCurrent(saved)
                             HStack(spacing: 12) {
                                 Button {
                                     model.select(saved)
                                 } label: {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(saved.name)
-                                            .font(.body.weight(.semibold))
-                                            .foregroundStyle(.primary)
-                                        Text(saved.baseURL.absoluteString)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                    HStack(spacing: 10) {
+                                        Image(systemName: current ? "checkmark.circle.fill" : "server.rack")
+                                            .foregroundStyle(current ? MareaTheme.Colors.accent : .secondary)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            HStack(spacing: 6) {
+                                                Text(saved.name)
+                                                    .font(.body.weight(.semibold))
+                                                    .foregroundStyle(.primary)
+                                                if current {
+                                                    Text("Actual")
+                                                        .font(.caption2.weight(.bold))
+                                                        .foregroundStyle(MareaTheme.Colors.accentText)
+                                                        .padding(.horizontal, 6)
+                                                        .padding(.vertical, 1)
+                                                        .background(
+                                                            MareaTheme.Colors.accent.opacity(0.16),
+                                                            in: Capsule()
+                                                        )
+                                                }
+                                            }
+                                            Text(saved.baseURL.absoluteString)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                        }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 }
@@ -1005,6 +1119,13 @@ private struct ServerConnectionView: View {
                             }
                             .padding(12)
                             .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(
+                                        current ? MareaTheme.Colors.accent.opacity(0.45) : .clear,
+                                        lineWidth: 1
+                                    )
+                            )
                         }
                     }
                     .frame(maxWidth: 440)

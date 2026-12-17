@@ -239,7 +239,9 @@ struct CatalogDetailView: View {
     private var heroActions: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                // Info (why requesting is unavailable) → add to list → trailer.
+                // Info (why requesting is unavailable) → add to list → trailer
+                // → options → download. The request is one tap away, right
+                // next to the trailer, instead of a second row of capsules.
                 if !item.isInLibrary, !(discovery?.hasDownloadService ?? false) {
                     providerHint
                 }
@@ -253,57 +255,46 @@ struct CatalogDetailView: View {
                     tmdbId: item.tmdbId,
                     kind: item.kind
                 )
+                if !item.isInLibrary, (discovery?.hasDownloadService ?? false), !hasActiveDownload {
+                    heroIconButton("slider.horizontal.3", label: "Opciones de descarga") {
+                        showOptions = true
+                    }
+                    .disabled(isSubmitting)
+
+                    if isSubmitting {
+                        ProgressView()
+                            .tint(.white)
+                            .frame(width: 40, height: 40)
+                    } else {
+                        heroAccentIconButton("arrow.down.circle.fill", label: "Descargar") {
+                            Task { await submit(options: nil) }
+                        }
+                    }
+                }
             }
-            HStack(spacing: 12) {
             if item.isInLibrary {
                 heroBadge("En tu biblioteca", icon: "checkmark.seal.fill")
-            } else if (discovery?.hasDownloadService ?? false), !hasActiveDownload {
-                Button {
-                    Task { await submit(options: nil) }
-                } label: {
-                    heroCapsule(
-                        isSubmitting ? "Enviando…" : "Solicitar",
-                        icon: "arrow.down.circle.fill",
-                        filled: true
-                    )
-                }
-                .buttonStyle(.plain)
-                .disabled(isSubmitting)
-
-                Button {
-                    showOptions = true
-                } label: {
-                    heroCapsule("Opciones", icon: "slider.horizontal.3", filled: false)
-                }
-                .buttonStyle(.plain)
-                .disabled(isSubmitting)
-            }
             }
         }
     }
 
-    /// Primary capsule: accent fill + icon disc, mirroring DetailView.
-    private func heroCapsule(_ title: String, icon: String, filled: Bool) -> some View {
-        HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(filled ? .white.opacity(0.18) : MareaTheme.Colors.glass)
-                    .frame(width: 36, height: 36)
-                Image(systemName: icon)
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(filled ? .white : .primary)
-            }
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(filled ? .white : .primary)
+    /// Primary hero action: accent-filled disc so the download stays the
+    /// unmistakable main action while sitting in the icon row.
+    private func heroAccentIconButton(
+        _ icon: String,
+        label: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(10)
+                .background(MareaTheme.Colors.accent, in: Circle())
+                .shadow(color: MareaTheme.Colors.accent.opacity(0.3), radius: 8, y: 3)
         }
-        .padding(.leading, 8)
-        .padding(.trailing, 18)
-        .padding(.vertical, 7)
-        .frame(minWidth: 150, minHeight: 52)
-        .background(filled ? MareaTheme.Colors.accent : MareaTheme.Colors.glass, in: Capsule())
-        .shadow(color: filled ? MareaTheme.Colors.accent.opacity(0.3) : .clear, radius: 10, y: 4)
-        .contentShape(Capsule())
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private func heroBadge(_ title: String, icon: String) -> some View {

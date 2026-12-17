@@ -19,6 +19,10 @@ struct IntegrationsSection: View {
     /// directly, so the UI and the rest of the app can never disagree.
     @State private var radarrURL = ""
     @State private var sonarrURL = ""
+    /// Scheme that actually answered for each service. Typed addresses have no
+    /// scheme (`radarr.local:7878`): http is assumed until a connection test
+    /// proves https (or the user typed one explicitly).
+    @State private var serviceSchemes: [DownloadService: String] = [:]
 
     @State private var tmdbKey = ""
     @State private var radarrKey = ""
@@ -134,7 +138,7 @@ struct IntegrationsSection: View {
             )
 
             fieldLabel("URL del servidor")
-            TextField(isRadarr ? "http://radarr.local:7878" : "http://sonarr.local:8989", text: url)
+            TextField(isRadarr ? "radarr.local:7878" : "sonarr.local:8989", text: url)
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()
                 #if os(iOS)
@@ -322,13 +326,29 @@ struct IntegrationsSection: View {
     }
 
     /// Accepts what people actually paste (`radarr.local:7878`, trailing
-    /// slashes) and returns a request-ready URL.
-    private func normalizedURL(_ raw: String) -> URL? {
+    /// slashes) and returns a request-ready URL. The scheme is assumed
+    /// (`preferredScheme`, http by default) when it wasn't typed.
+    private func normalizedURL(_ raw: String, preferredScheme: String = "http") -> URL? {
         var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { return nil }
-        if !value.contains("://") { value = "http://" + value }
+        if !value.contains("://") { value = preferredScheme + "://" + value }
         while value.hasSuffix("/") { value.removeLast() }
         return URL(string: value)
+    }
+
+    /// Address without the scheme: the field shows `radarr.local:7878`, not
+    /// `http://radarr.local:7878`.
+    private func displayAddress(_ url: URL?) -> String {
+        guard var value = url?.absoluteString else { return "" }
+        for prefix in ["https://", "http://"] where value.lowercased().hasPrefix(prefix) {
+            value.removeFirst(prefix.count)
+        }
+        while value.hasSuffix("/") { value.removeLast() }
+        return value
+    }
+
+    private func scheme(for service: DownloadService) -> String {
+        serviceSchemes[service] ?? "http"
     }
 
     private func clear(_ service: DownloadService) {
@@ -348,9 +368,11 @@ struct IntegrationsSection: View {
 
     private func load() {
         tmdbKey = config.tmdbApiKey ?? ""
-        radarrURL = config.radarrURL?.absoluteString ?? ""
+        if let url = config.radarrURL { serviceSchemes[.radarr] = url.scheme ?? "http" }
+        if let url = config.sonarrURL { serviceSchemes[.sonarr] = url.scheme ?? "http" }
+        radarrURL = displayAddress(config.radarrURL)
         radarrKey = config.radarrApiKey ?? ""
-        sonarrURL = config.sonarrURL?.absoluteString ?? ""
+        sonarrURL = displayAddress(config.sonarrURL)
         sonarrKey = config.sonarrApiKey ?? ""
         LocalNetworkAuthorizer.shared.triggerPrompt()
     }
@@ -360,9 +382,9 @@ struct IntegrationsSection: View {
         config.tmdbApiKey = tmdbKey.trimmingCharacters(in: .whitespacesAndNewlines)
         config.radarrApiKey = radarrKey.trimmingCharacters(in: .whitespacesAndNewlines)
         config.sonarrApiKey = sonarrKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Save URLs
-        config.radarrURL = normalizedURL(radarrURL)
-        config.sonarrURL = normalizedURL(sonarrURL)
+        // Save URLs (scheme assumed unless typed)
+        config.radarrURL = normalizedURL(radarrURL, preferredScheme: scheme(for: .radarr))
+        config.sonarrURL = normalizedURL(sonarrURL, preferredScheme: scheme(for: .sonarr))
         // Notify discovery model to refresh its configuration (e.g., download buttons)
         discovery.reloadConfiguration()
     }
@@ -389,27 +411,51 @@ struct IntegrationsSection: View {
             testFailure[service] = "Falta la API key de \(name) (encuéntrala en Ajustes → General → Seguridad de \(name))."
             return
         }
-        guard let targetURL = normalizedURL(rawURL) else {
-            testResult[service] = false
-            testFailure[service] = "La URL no tiene un formato válido."
-            return
+
+        // The user types `host:port`; "authenticate" means finding the scheme
+        // that answers. An explicitly typed scheme is tried first, then the
+        // other one (http is the common case for a LAN Radarr/Sonarr).
+        let typedScheme = rawURL.contains("://")
+            ? rawURL.split(separator: ":", maxSplits: 1).first.map { String($0).lowercased() }
+            : nil
+        let preferred = typedScheme ?? scheme(for: service)
+        var schemes = [preferred]
+        for candidate in ["http", "https"] where !schemes.contains(candidate) {
+            schemes.append(candidate)
         }
 
-        let ok: Bool
-        do {
-            switch service {
-            case .radarr:
-                try await RadarrClient(baseURL: targetURL, apiKey: rawKey).testConnection()
-            case .sonarr:
-                try await SonarrClient(baseURL: targetURL, apiKey: rawKey).testConnection()
+        var ok = false
+        var lastFailure = "No se pudo conectar con \(name)."
+        for candidateScheme in schemes {
+            // If a scheme was typed and failed, retry the same address under
+            // the other scheme instead of repeating the identical request.
+            let addressForTry = (typedScheme == nil || candidateScheme == typedScheme)
+                ? rawURL
+                : (rawURL.components(separatedBy: "://").last ?? rawURL)
+            guard let targetURL = normalizedURL(addressForTry, preferredScheme: candidateScheme) else {
+                lastFailure = "La URL no tiene un formato válido."
+                continue
             }
-            ok = true
-            testFailure[service] = nil
-        } catch {
-            ok = false
-            testFailure[service] = (error as? LocalizedError)?.errorDescription
-                ?? error.localizedDescription
+            do {
+                switch service {
+                case .radarr:
+                    try await RadarrClient(baseURL: targetURL, apiKey: rawKey).testConnection()
+                case .sonarr:
+                    try await SonarrClient(baseURL: targetURL, apiKey: rawKey).testConnection()
+                }
+                ok = true
+                lastFailure = ""
+                // Remember the scheme that answered: the stored endpoint now
+                // carries it and later saves keep it.
+                serviceSchemes[service] = targetURL.scheme ?? candidateScheme
+                save()
+                break
+            } catch {
+                lastFailure = (error as? LocalizedError)?.errorDescription
+                    ?? error.localizedDescription
+            }
         }
+        testFailure[service] = ok ? nil : lastFailure
         testResult[service] = ok
     }
 

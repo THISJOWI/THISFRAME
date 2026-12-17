@@ -1701,7 +1701,19 @@ final class PlayerViewModel {
     /// Embedded tracks use AVPlayer's native caption rendering. Sidecar files
     /// remain in the overlay list because they are not part of the AVAsset.
     private func displayExternalSubs() -> [SubtitleTrack] {
-        nativeSubtitleTracks + externalSubs.map { $0.track }
+        (nativeSubtitleTracks + externalSubs.map { $0.track }).filter { !Self.isGhostCaption($0) }
+    }
+
+    /// AVPlayer exposes a closed-caption placeholder ("CC") even when it has
+    /// nothing to render, which showed up as an empty subtitle row. Drop it
+    /// only when it carries no language to identify it as a real track.
+    static func isGhostCaption(_ track: SubtitleTrack) -> Bool {
+        guard !track.usesOverlay else { return false }
+        let name = track.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard name == "cc" || name == "closed captions" || name == "subtítulos ocultos" else {
+            return false
+        }
+        return track.language?.isEmpty != false
     }
 
     /// Server streams of one type in embedding order: embedded tracks
@@ -1758,6 +1770,18 @@ final class PlayerViewModel {
         // the stored profile preference.
         let wanted = manualSubtitleLanguage ?? preferredSubtitles
         guard let wanted, !wanted.isEmpty else { return }
+
+        // Same language in audio and subtitles: the text would only repeat
+        // what is already being heard. Automatic only — an explicit manual
+        // language (or the picker) always wins.
+        if manualSubtitleLanguage == nil,
+           let audioLanguage = availableAudioTracks
+               .first(where: { $0.id == selectedAudioTrackIndex })?.language,
+           LanguagePreferences.matches(preferred: wanted, trackLanguage: audioLanguage) {
+            TJFLog("langPref subtitles: audio already in \(wanted) (\(audioLanguage)) — staying off")
+            return
+        }
+
         guard let pick = pickBestSubtitleTrack(preferred: wanted) else {
             TJFLog("langPref subtitles: no match for \(wanted) among \(availableSubtitleTracks.count) tracks")
             return
