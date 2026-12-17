@@ -25,7 +25,7 @@ Two build systems, both real:
 
 ```bash
 swift build                 # macOS host, shared modules
-swift test                  # 291 XCTest cases (macOS host)
+swift test                  # full XCTest suite (macOS host)
 swift test --filter JellyfinLibraryClientTests   # one suite
 
 xcodegen                    # regenerate the Xcode project after editing project.yml

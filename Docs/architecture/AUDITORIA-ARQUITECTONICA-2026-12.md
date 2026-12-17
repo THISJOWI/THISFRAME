@@ -97,3 +97,23 @@ No eliminar funcionalidad ni archivos en ninguna fase sin prueba de referencias 
 ## Estado y aprobación
 
 Este documento es una evaluación de arquitectura, no una modificación de código. La auditoría encontró áreas de convergencia, no evidencia suficiente para declarar duplicación accidental en recomendaciones o tarjetas ni para retirar código. La ejecución de las fases queda pendiente de aprobación del usuario.
+
+## G. Estado de ejecución (rama `refactor/architecture-audit-2026-12`)
+
+Fase 0 — Baseline: `swift build` limpio; `swift test` = 278 casos XCTest en verde (el recuento de `AGENTS.md` decía 291: desactualizado). Builds de esquema iOS verificados con `xcodebuild`.
+
+Fase 1 — Configuración y secretos:
+- `IntegrationConfig` tiene un único almacén canónico (suite App Group o el inyectado). Los getters ya no caen a `UserDefaults.standard` y los setters ya no escriben en ambos dominios. Los valores URL legados se migran una vez y se eliminan del dominio estándar (idempotente, el valor canónico gana, sin resurrección posterior).
+- `AppGroup` centraliza el identificador `group.com.thisjellyfix` que antes se repetía en Core.
+- `IntegrationsSection` lee y escribe por la API de `IntegrationConfig`, no con `@AppStorage` sobre otro dominio.
+- Cada preferencia expone su default como constante (`SeekSettings.defaultForwardSeconds`, `SubtitleSizeSettings.defaultRelativeSize`, `SkipSettings.defaults`, `AppearanceSettings.defaultAppearance`) y los `@AppStorage` la consumen: un literal duplicado menos por preferencia.
+
+Fase 2 — Transporte: `JellyfinServerProbe` inyecta `any JellyfinNetworkSession` como el resto de clientes; nueva suite `JellyfinServerProbeTests` (endpoint, cabecera, decodificación y mapeo de errores) con sesión stub.
+
+Fase 3 — Estado: `DiscoveryModel` deja de conformar `ObservableObject` además de `@Observable`. Convención adoptada: `@Observable` para estado compartido de modelos/coordinadores; `ObservableObject` solo donde una API heredada lo exige (p. ej. el cargador de imágenes de AppKit/UIKit). El dueño del estado es el modelo; las vistas reciben estado efímero propio.
+
+Fase 4 — Player modular: `PlayerView.swift` pasa de ~2.8k a ~1.1k líneas. Los subviews se agrupan por responsabilidad en `PlayerControlsOverlay.swift`, `PlayerSheets.swift`, `PlayerOverlays.swift` y `PlayerPlatformBridges.swift` sin cambiar comportamiento. Se mantiene intacta la lógica del view model.
+
+Fase 5 — Componentes visuales: sin cambios. No hay colores hardcodeados fuera de `DesignSystem` (los restantes son puentes AppKit/UIKit legítimos), y la auditoría no demostró duplicación accidental entre tarjetas/héroes; unificar solo por parecido reduciría semánticas distintas.
+
+Fase 6 — Gobernanza: pendiente de revisión de referencias muertas; este registro documenta las convenciones anteriores para no reabrir decisiones sin evidencia nueva.
