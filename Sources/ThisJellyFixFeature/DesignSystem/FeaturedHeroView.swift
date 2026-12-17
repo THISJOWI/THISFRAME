@@ -1,18 +1,179 @@
+import Foundation
 import SwiftUI
 import ThisJellyFixCore
 
-/// A series plus the episode the viewer would resume, if any.
-///
-/// Home feeds this from the real Jellyfin rows: the series itself comes from
-/// the Series / recently-added shelves, the episode from "Estás viendo".
+/// One hero entry: either a library movie/series (with the episode the viewer
+/// would resume, if any) or a metadata-only catalogue title that is recommended
+/// to the viewer and not downloaded yet.
 struct FeaturedSeries: Identifiable {
-    let series: JellyfinMediaItem
+    let media: JellyfinMediaItem?
+    let catalog: CatalogItem?
     let resumeEpisode: JellyfinMediaItem?
+    var reason: String? = nil
 
-    var id: String { series.id }
+    init(
+        media: JellyfinMediaItem,
+        resumeEpisode: JellyfinMediaItem? = nil,
+        reason: String? = nil
+    ) {
+        self.media = media
+        self.catalog = nil
+        self.resumeEpisode = resumeEpisode
+        self.reason = reason
+    }
+
+    init(catalog: CatalogItem, reason: String? = nil) {
+        self.media = nil
+        self.catalog = catalog
+        self.resumeEpisode = nil
+        self.reason = reason
+    }
+
+    var id: String {
+        if let media { return media.id }
+        if let catalog { return "catalog-\(catalog.kind.rawValue)-\(catalog.id)" }
+        return "hero-unknown"
+    }
+
+    var title: String {
+        media?.name ?? catalog?.title ?? ""
+    }
+
+    var overview: String? {
+        media?.overview ?? catalog?.overview
+    }
+
+    var posterURL: URL? {
+        catalog?.posterURL
+    }
+
+    func posterURL(serverURL: URL) -> URL? {
+        media?.artworkURL(serverURL: serverURL, shape: .poster) ?? catalog?.posterURL
+    }
+
+    func artworkURL(serverURL: URL) -> URL? {
+        if let media {
+            if let url = JellyfinArtwork.url(
+                for: media,
+                serverURL: serverURL,
+                shape: .landscape,
+                targetWidth: 900
+            ) {
+                return url
+            }
+            if let episode = resumeEpisode,
+               let url = JellyfinArtwork.url(
+                   for: episode,
+                   serverURL: serverURL,
+                   shape: .landscape,
+                   targetWidth: 900
+               ) {
+                return url
+            }
+            return media.artworkURL(serverURL: serverURL, shape: .poster)
+        }
+        return catalog?.backdropURL ?? catalog?.posterURL
+    }
+
+    var trailerTitle: String { title }
+
+    var trailerTmdbId: String? {
+        media?.tmdbId ?? catalog?.tmdbId
+    }
+
+    var trailerKind: CatalogItem.Kind {
+        if let catalog { return catalog.kind }
+        if let media { return media.type == "Movie" ? .movie : .series }
+        return .series
+    }
+
+    var primaryLabel: String {
+        if catalog != nil { return "Ver detalles" }
+        if resumeEpisode != nil { return "Continuar" }
+        return media?.type == "Movie" ? "Reproducir" : "Ver episodios"
+    }
+
+    var primaryIcon: String {
+        if catalog != nil { return "info.circle.fill" }
+        if resumeEpisode != nil { return "play.fill" }
+        return media?.type == "Movie" ? "play.fill" : "list.bullet"
+    }
+
+    /// Year · rating · genres · kind line shown under the title. Falls back to
+    /// the media kind when the server/provider has no metadata yet.
+    var metadataLine: String {
+        if let media {
+            var parts: [String] = []
+            if let year = media.year { parts.append(String(year)) }
+            if let rating = media.communityRating {
+                parts.append(String(format: "★ %.1f", rating))
+            }
+            if let genres = media.genres, !genres.isEmpty {
+                parts.append(genres.prefix(2).joined(separator: ", "))
+            }
+            if let official = media.officialRating, !official.isEmpty {
+                parts.append(official)
+            }
+            if parts.isEmpty {
+                parts.append(media.type == "Movie" ? "Película" : "Serie")
+            }
+            return parts.joined(separator: " · ")
+        }
+        guard let catalog else { return "" }
+        var parts: [String] = []
+        if let year = catalog.year { parts.append(String(year)) }
+        if let rating = catalog.voteAverage, rating > 0 {
+            parts.append(String(format: "★ %.1f", rating))
+        }
+        let genres = catalog.genreIds
+            .compactMap { Self.genreName(for: $0) }
+            .prefix(2)
+        if !genres.isEmpty {
+            parts.append(genres.joined(separator: ", "))
+        }
+        parts.append(catalog.kind == .movie ? "Película" : "Serie")
+        parts.append("Catálogo")
+        return parts.joined(separator: " · ")
+    }
+
+    /// TMDB genre ids → Spanish names for the metadata line. Unknown ids are
+    /// simply omitted so the line degrades cleanly.
+    private static func genreName(for id: Int) -> String? {
+        switch id {
+        case 28: "Acción"
+        case 12: "Aventura"
+        case 16: "Animación"
+        case 35: "Comedia"
+        case 80: "Crimen"
+        case 99: "Documental"
+        case 18: "Drama"
+        case 10751: "Familia"
+        case 14: "Fantasía"
+        case 36: "Historia"
+        case 27: "Terror"
+        case 10402: "Música"
+        case 9648: "Misterio"
+        case 10749: "Romance"
+        case 878: "Ciencia ficción"
+        case 10770: "TV"
+        case 53: "Suspense"
+        case 10752: "Guerra"
+        case 37: "Western"
+        case 10759: "Acción y aventura"
+        case 10762: "Kids"
+        case 10763: "Noticias"
+        case 10764: "Reality"
+        case 10765: "Ciencia ficción y fantasía"
+        case 10766: "Telenovela"
+        case 10767: "Talk show"
+        case 10768: "Guerra y política"
+        default: nil
+        }
+    }
 }
 
-/// Cinematic banner at the top of Home, dedicated to recommended series.
+/// Cinematic banner at the top of Home, featuring recommended movies/series,
+/// resumable series and freshly added series.
 ///
 /// The brand header (icon, wordmark, action pill) is part of the same
 /// composition: it sits on the artwork behind a top scrim instead of in a
@@ -20,9 +181,9 @@ struct FeaturedSeries: Identifiable {
 struct FeaturedHeroView<Header: View>: View {
     let items: [FeaturedSeries]
     let serverURL: URL
-    /// Plays the in-progress episode, or opens the series when there is none.
+    /// Plays the in-progress episode / movie, or opens the series when needed.
     let onPrimaryAction: (FeaturedSeries) -> Void
-    /// Opens the series detail screen.
+    /// Opens the movie/series detail screen.
     let onMoreInfo: (FeaturedSeries) -> Void
     /// Brand header rendered inside the hero (logo, wordmark, action pill).
     @ViewBuilder let header: () -> Header
@@ -30,9 +191,47 @@ struct FeaturedHeroView<Header: View>: View {
     /// Drives the elastic expansion inspired by Apple TV's hero overscroll.
     var overscrollAmount: CGFloat = 0
 
-    @State private var selectedID: JellyfinMediaItem.ID?
+    /// Index in the looped page list (clone · real items · clone).
+    @State private var pageIndex: Int?
     /// Auto-rotation pauses for people who asked the system to reduce motion.
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        items: [FeaturedSeries],
+        serverURL: URL,
+        onPrimaryAction: @escaping (FeaturedSeries) -> Void,
+        onMoreInfo: @escaping (FeaturedSeries) -> Void,
+        @ViewBuilder header: @escaping () -> Header,
+        overscrollAmount: CGFloat = 0
+    ) {
+        self.items = items
+        self.serverURL = serverURL
+        self.onPrimaryAction = onPrimaryAction
+        self.onMoreInfo = onMoreInfo
+        self.header = header
+        self.overscrollAmount = overscrollAmount
+        // Start on the first REAL page (index 1); index 0 is the last item's
+        // clone that makes swiping backwards wrap without a jump.
+        _pageIndex = State(initialValue: items.count > 1 ? 1 : 0)
+    }
+
+    /// Clone at both edges so the strip never hits a hard end while swiping.
+    private var loopedItems: [FeaturedSeries] {
+        guard items.count > 1, let first = items.first, let last = items.last else {
+            return items
+        }
+        return [last] + items + [first]
+    }
+
+    /// Logical item currently shown, mapped from the clone-aware page index.
+    private var selectedID: String? {
+        guard !items.isEmpty else { return nil }
+        guard items.count > 1 else { return items.first?.id }
+        let idx = pageIndex ?? 1
+        if idx <= 0 { return items.last?.id }
+        if idx >= items.count + 1 { return items.first?.id }
+        return items[idx - 1].id
+    }
 
     /// Overscroll actually applied: capped so a violent drag never blows the
     /// hero out of proportion, and zero for people who asked the system to
@@ -41,9 +240,7 @@ struct FeaturedHeroView<Header: View>: View {
         reduceMotion ? 0 : min(overscrollAmount, 220)
     }
 
-    /// Height of the hero when expanded by overscroll. Each point of overscroll
-    /// adds a fraction of a point to the hero's height, so the drag intensity
-    /// maps directly to the visual expansion.
+    /// Height of the hero when expanded by overscroll.
     private var expandedHeight: CGFloat {
         heroHeight + effectiveOverscroll * 0.6
     }
@@ -53,23 +250,22 @@ struct FeaturedHeroView<Header: View>: View {
             ZStack(alignment: .bottom) {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: 0) {
-                        ForEach(items) { item in
+                        ForEach(Array(loopedItems.enumerated()), id: \.offset) { _, item in
                             FeaturedHeroCard(
                                 item: item,
-                                imageURL: heroImageURL(for: item),
-                                posterURL: item.series.artworkURL(serverURL: serverURL, shape: .poster),
+                                imageURL: item.artworkURL(serverURL: serverURL),
+                                posterURL: item.posterURL(serverURL: serverURL),
                                 onPrimaryAction: { onPrimaryAction(item) },
                                 onMoreInfo: { onMoreInfo(item) }
                             )
                             .containerRelativeFrame(.horizontal)
-                            .id(item.id)
                         }
                     }
                     .scrollTargetLayout()
                 }
                 .scrollIndicators(.hidden)
                 .scrollTargetBehavior(.paging)
-                .scrollPosition(id: $selectedID)
+                .scrollPosition(id: $pageIndex)
                 .frame(height: expandedHeight)
 
                 // Top scrim: keeps the integrated brand header and system status bar
@@ -111,26 +307,44 @@ struct FeaturedHeroView<Header: View>: View {
             // sides instead of stopping at the safe-area inset.
             .ignoresSafeArea(.container, edges: [.horizontal, .top])
             #endif
-            .onAppear {
-                if selectedID == nil { selectedID = items.first?.id }
+            // Silent recenter when a clone at either edge settles: the user is
+            // looking at the same artwork on the real page, so the jump is
+            // invisible and the carousel feels infinite.
+            .onChange(of: pageIndex) { _, newValue in
+                guard items.count > 1, let idx = newValue else { return }
+                if idx == 0 || idx == items.count + 1 {
+                    let destination = idx == 0 ? items.count : 1
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(70))
+                        guard pageIndex == idx else { return }
+                        var transaction = Transaction()
+                        transaction.disablesAnimations = true
+                        withTransaction(transaction) {
+                            pageIndex = destination
+                        }
+                    }
+                }
             }
-            // Automatic rotation: the hero advances on its own so the top of
-            // Home is alive without a gesture. Any manual swipe simply moves
-            // the selection; the next tick continues from there.
+            .onChange(of: items.map(\.id)) { _, _ in
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
+                    pageIndex = items.count > 1 ? 1 : 0
+                }
+            }
+            // Automatic rotation advances toward the trailing clone; the
+            // recenter handler silently swaps it for the real first page.
             .task(id: items.map(\.id)) {
                 guard items.count > 1, !reduceMotion else { return }
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .seconds(7))
                     guard !Task.isCancelled else { break }
-                    guard let current = selectedID,
-                          let index = items.firstIndex(where: { $0.id == current })
-                    else {
-                        selectedID = items.first?.id
-                        continue
-                    }
-                    let next = items[(index + 1) % items.count].id
-                    withAnimation(.easeInOut(duration: 0.45)) {
-                        selectedID = next
+                    guard let current = pageIndex,
+                          current >= 1, current <= items.count
+                    else { continue }
+                    let next = current + 1
+                    withAnimation(.easeInOut(duration: 0.65)) {
+                        pageIndex = next
                     }
                 }
             }
@@ -145,27 +359,6 @@ struct FeaturedHeroView<Header: View>: View {
         #else
         MareaTheme.Spacing.sm
         #endif
-    }
-
-    private func heroImageURL(for item: FeaturedSeries) -> URL? {
-        if let url = JellyfinArtwork.url(
-            for: item.series,
-            serverURL: serverURL,
-            shape: .landscape,
-            targetWidth: 900
-        ) {
-            return url
-        }
-        if let episode = item.resumeEpisode,
-           let url = JellyfinArtwork.url(
-               for: episode,
-               serverURL: serverURL,
-               shape: .landscape,
-               targetWidth: 900
-           ) {
-            return url
-        }
-        return item.series.artworkURL(serverURL: serverURL, shape: .poster)
     }
 
     private var pageIndicator: some View {
@@ -204,13 +397,11 @@ private struct FeaturedHeroCard: View {
     let onPrimaryAction: () -> Void
     let onMoreInfo: () -> Void
 
-    private var series: JellyfinMediaItem { item.series }
-
     var body: some View {
         ZStack(alignment: .bottomLeading) {
             MareaImageView(
                 url: imageURL,
-                placeholder: String(displayTitle.prefix(1)),
+                placeholder: String(item.title.prefix(1)),
                 width: 0,
                 height: 0,
                 fallbackURL: posterURL
@@ -229,8 +420,8 @@ private struct FeaturedHeroCard: View {
             LinearGradient(
                 stops: [
                     .init(color: .black.opacity(0.02), location: 0),
-                    .init(color: .black.opacity(0.20), location: 0.45),
-                    .init(color: .black.opacity(0.78), location: 0.82),
+                    .init(color: .black.opacity(0.20), location: 0.42),
+                    .init(color: .black.opacity(0.80), location: 0.80),
                     .init(color: MareaTheme.Colors.background, location: 1),
                 ],
                 startPoint: .top,
@@ -238,36 +429,30 @@ private struct FeaturedHeroCard: View {
             )
             // Keep the artwork's tap target reachable. This full-card scrim
             // sits above the image in the ZStack, so it must not intercept
-            // taps intended to open the series detail.
+            // taps intended to open the detail.
             .allowsHitTesting(false)
 
-            VStack(alignment: .leading, spacing: 10) {
-                Text(displayTitle)
-                    .font(.system(size: titleSize, weight: .heavy))
-                    .foregroundStyle(.white)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.7)
-                    .shadow(color: .black.opacity(0.5), radius: 8, y: 2)
-
+            VStack(spacing: 14) {
+                // Clean call to action: the artwork speaks for itself, only
+                // the centred icon buttons remain.
                 actions
-                    .padding(.top, 2)
             }
             .padding(.horizontal, MareaTheme.Spacing.lg)
             .padding(.bottom, MareaTheme.Spacing.lg)
-            .frame(maxWidth: 760, alignment: .leading)
+            .frame(maxWidth: .infinity)
         }
         .accessibilityElement(children: .contain)
     }
 
-    /// Side by side when the width allows it, stacked on narrow phones so the
-    /// labels never truncate or push past the safe area.
+    /// Icon-only actions centred in the hero, leaving the artwork and copy
+    /// clean. Side by side when possible; stacked only if space is tight.
     private var actions: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: MareaTheme.Spacing.sm) {
+            HStack(spacing: 14) {
                 primaryActionButton
                 trailerButton
             }
-            VStack(alignment: .leading, spacing: MareaTheme.Spacing.sm) {
+            VStack(spacing: 10) {
                 primaryActionButton
                 trailerButton
             }
@@ -276,50 +461,24 @@ private struct FeaturedHeroCard: View {
 
     private var trailerButton: some View {
         YouTubeTrailerButton(
-            title: series.name,
-            tmdbId: series.tmdbId,
-            kind: .series
+            title: item.trailerTitle,
+            tmdbId: item.trailerTmdbId,
+            kind: item.trailerKind,
+            iconOnly: true
         )
     }
 
     private var primaryActionButton: some View {
         Button(action: onPrimaryAction) {
-            HStack(spacing: 7) {
-                Image(systemName: primaryIcon)
-                    .font(.system(size: 13, weight: .bold))
-                Text(primaryLabel)
-                    .font(.subheadline.weight(.bold))
-                    .lineLimit(1)
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 9)
-            .background(MareaTheme.Colors.accent, in: Capsule())
-            .shadow(color: MareaTheme.Colors.accent.opacity(0.35), radius: 8, y: 3)
-            .contentShape(Capsule())
+            Image(systemName: item.primaryIcon)
+                .font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 46, height: 46)
+                .background(MareaTheme.Colors.accent, in: Circle())
+                .shadow(color: MareaTheme.Colors.accent.opacity(0.35), radius: 8, y: 3)
+                .contentShape(Circle())
         }
         .mareaCardButtonStyle()
-    }
-
-    private var displayTitle: String {
-        series.name
-    }
-
-    private var primaryLabel: String {
-        item.resumeEpisode != nil ? "Continuar" : "Ver episodios"
-    }
-
-    private var primaryIcon: String {
-        item.resumeEpisode != nil ? "play.fill" : "list.bullet"
-    }
-
-    private var titleSize: CGFloat {
-        #if os(tvOS)
-        44
-        #elseif os(macOS) || os(visionOS)
-        34
-        #else
-        22
-        #endif
+        .accessibilityLabel(item.primaryLabel)
     }
 }

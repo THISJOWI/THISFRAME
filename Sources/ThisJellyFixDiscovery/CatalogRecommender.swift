@@ -36,7 +36,8 @@ public enum CatalogRecommender {
                 overview: entry.overview, posterURL: entry.posterURL,
                 backdropURL: entry.backdropURL, tmdbId: entry.tmdbId,
                 imdbId: entry.imdbId, jellyfinId: jellyfinId,
-                genreIds: entry.genreIds, originalLanguage: entry.originalLanguage
+                genreIds: entry.genreIds, originalLanguage: entry.originalLanguage,
+                voteAverage: entry.voteAverage
             )
         }
     }

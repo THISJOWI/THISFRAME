@@ -81,4 +81,21 @@ final class EpisodeWatchStateTests: XCTestCase {
         XCTAssertFalse(episode(played: false).isPlayed)
         XCTAssertFalse(episode().isPlayed)
     }
+
+    // MARK: - Playback start position
+
+    func testInProgressEpisodeResumesFromItsPosition() {
+        XCTAssertEqual(episode(ticks: 600_000_000).playbackStartPosition, 60)
+    }
+
+    func testWatchedEpisodeStartsFromTheBeginningDespiteAResidualPosition() {
+        // The server keeps the last position on a played episode. Resuming
+        // there would open at the end: no intro to skip, no room to advance.
+        XCTAssertNil(episode(ticks: 3_500_000_000, played: true).playbackStartPosition)
+    }
+
+    func testUnwatchedEpisodeStartsFromTheBeginning() {
+        XCTAssertNil(episode().playbackStartPosition)
+        XCTAssertNil(episode(ticks: 0).playbackStartPosition)
+    }
 }

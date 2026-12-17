@@ -35,12 +35,13 @@ struct MediaCardView: View {
         #if os(macOS)
         // Desktop wrap grid: posters read at arm's length, so they scale up
         // from the phone size instead of staying phone-small in a big window.
-        isWide ? 320 : 170
+        isWide ? MediaCardLayout.macLandscapeWidth : MediaCardLayout.macPosterWidth
         #elseif os(tvOS)
         // 10-foot UI: the same poster has to read from the sofa.
-        isWide ? 360 : 220
+        isWide ? MediaCardLayout.tvLandscapeWidth : MediaCardLayout.tvPosterWidth
         #else
-        isWide ? 240 : 150
+        // Phone: tune the poster so ~3½ covers are visible at once.
+        isWide ? MediaCardLayout.phoneLandscapeWidth : MediaCardLayout.phonePosterWidth
         #endif
     }
 
@@ -152,8 +153,9 @@ struct MediaCardView: View {
         } else {
             cardWidth {
                 Text(item.name)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.footnote.weight(.semibold))
                     .lineLimit(2)
+                    .multilineTextAlignment(.leading)
             }
 
             if let year = item.year {

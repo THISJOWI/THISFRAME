@@ -4,7 +4,9 @@ import ThisJellyFixCore
 import ThisJellyFixDiscovery
 
 /// Poster card for an external catalogue item (not yet in the library).
-/// Same footprint as `MediaCardView` so rows stay visually aligned.
+/// Same footprint and alignment as `MediaCardView` so rows stay visually
+/// aligned: artwork keeps the 2:3 ratio at the designed row width, and the
+/// caption is centred under its own poster.
 struct CatalogCardView: View {
     let item: CatalogItem
     /// Download state for this item, if the user already ordered it.
@@ -14,13 +16,28 @@ struct CatalogCardView: View {
     /// False for cards that must appear already in place.
     var revealWithRow: Bool = true
 
+    /// Designed row width per platform (same tokens as the library cards).
+    private var cardWidth: CGFloat {
+        #if os(macOS)
+        MediaCardLayout.macPosterWidth
+        #elseif os(tvOS)
+        MediaCardLayout.tvPosterWidth
+        #else
+        MediaCardLayout.phonePosterWidth
+        #endif
+    }
+
+    private var cardHeight: CGFloat {
+        MediaCardLayout.height(forWidth: cardWidth, shape: .poster)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .center, spacing: 6) {
             MareaImageView(
                 url: item.posterURL,
                 placeholder: String(item.title.prefix(1)),
-                width: 150,
-                height: 220
+                width: cardWidth,
+                height: cardHeight
             )
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .overlay(alignment: .topTrailing) {
@@ -40,12 +57,14 @@ struct CatalogCardView: View {
             Text(item.title)
                 .font(.caption)
                 .lineLimit(2)
-                .frame(width: 150, alignment: .leading)
+                .multilineTextAlignment(.center)
+                .frame(width: cardWidth)
 
             if let year = item.year {
                 Text(String(year))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .frame(width: cardWidth)
             }
         }
         .cardEntrance(index: appearIndex, animates: revealWithRow)

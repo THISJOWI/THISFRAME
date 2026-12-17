@@ -116,6 +116,10 @@ struct HomeView: View {
                 try? await Task.sleep(for: .seconds(2))
                 await libraryModel.refreshResume(force: true)
             } },
+            onOpenRelated: { related in
+                if !navigationPath.isEmpty { navigationPath.removeLast() }
+                navigationPath.append(related)
+            },
             handoffPosition: libraryModel.pendingNavigationPosition,
             onHandoffConsumed: { libraryModel.pendingNavigationPosition = nil }
         )
@@ -493,7 +497,8 @@ struct HomeView: View {
                     serverURL: serverURL,
                     token: token,
                     userId: userId,
-                    onClosed: closeDirectPlayer
+                    onClosed: closeDirectPlayer,
+                    onOpenRelated: openRelatedFromDirectPlayer
                 )
                 .ignoresSafeArea()
             }
@@ -520,7 +525,8 @@ struct HomeView: View {
                 serverURL: serverURL,
                 token: token,
                 userId: userId,
-                onClosed: closeDirectPlayer
+                onClosed: closeDirectPlayer,
+                onOpenRelated: openRelatedFromDirectPlayer
             )
         }
         #endif
@@ -552,7 +558,6 @@ struct HomeView: View {
             Spacer()
 
             HomeActionPill(
-                discovery: discovery,
                 userName: userName,
                 serverURL: serverURL,
                 token: token,
@@ -562,9 +567,9 @@ struct HomeView: View {
         }
     }
 
-    /// Series that can carry the banner. Resume episodes lead (most immediate
-    /// action), then local recommendations, then the newest series in the
-    /// library. Every entry maps back to a real Jellyfin item.
+    /// Movies and series that can carry the banner: resumable series lead,
+    /// then local recommendations (with their real metadata), then newly
+    /// added series from the server rows. Every entry maps to a Jellyfin item.
     private var heroSeries: [FeaturedSeries] {
         let resumeRows = ["Estás viendo", "Nuevos episodios"]
         let resumeEpisodes = resumeRows
@@ -572,58 +577,101 @@ struct HomeView: View {
             .flatMap(\.items)
             .filter { $0.type == "Episode" && $0.resumePositionSeconds != nil }
 
-        var pool: [JellyfinMediaItem] = []
+        var result: [FeaturedSeries] = []
         var seen = Set<String>()
 
-        func append(_ item: JellyfinMediaItem) {
-            guard item.type == "Series" else { return }
-            guard seen.insert(item.id).inserted else { return }
-            guard item.hasImage
-                || !(item.backdropImageTags ?? []).isEmpty
-                || resumeEpisodes.contains(where: { $0.seriesName == item.name })
+        func append(
+            _ media: JellyfinMediaItem,
+            resumeEpisode: JellyfinMediaItem? = nil,
+            reason: String?
+        ) {
+            guard media.type == "Movie" || media.type == "Series" else { return }
+            guard seen.insert(media.id).inserted else { return }
+            guard media.hasImage
+                || !(media.backdropImageTags ?? []).isEmpty
+                || resumeEpisode != nil
             else { return }
-            pool.append(item)
+            result.append(FeaturedSeries(
+                media: media,
+                resumeEpisode: resumeEpisode,
+                reason: reason
+            ))
         }
 
-        // 1. Series the viewer is already watching.
-        for episode in resumeEpisodes {
+        // 1. Series the viewer is already watching (most immediate action).
+        for episode in resumeEpisodes where result.count < 2 {
             guard let series = libraryModel.allItems.first(where: {
                 $0.type == "Series" && $0.name == episode.seriesName
             }) else { continue }
-            append(series)
+            append(series, resumeEpisode: episode, reason: "Continuar viendo")
         }
 
-        // 2. Local recommendations, series only.
+        // 2. Local recommendations — movies and series, with metadata.
         #if os(iOS) || os(macOS)
-        for pick in LibraryRecommender.recommend(from: libraryModel.allItems) {
-            append(pick.item)
+        for pick in LibraryRecommender.recommend(from: libraryModel.allItems) where result.count < 4 {
+            append(pick.item, reason: "Recomendado para ti")
         }
         #endif
 
-        // 3. Newest and recently added series from the server rows.
-        for title in ["Series", "Últimos agregados", "Visto recientemente"] {
-            guard let row = libraryModel.rows.first(where: { $0.title == title }) else { continue }
-            row.items.forEach(append)
+        // 3. Catalogue recommendations: titles the viewer does NOT own yet.
+        //    Metadata-only entries carry the same hero treatment (overview,
+        //    rating, genres, trailer) and open CatalogDetailView.
+        #if os(iOS) || os(macOS)
+        if let discovery {
+            let catalogue = (discovery.forYouRows + discovery.trendingRows)
+                .flatMap(\.items)
+                .filter { $0.jellyfinId == nil }
+            for entry in catalogue where result.count < 4 {
+                guard !seen.contains(entry.id) else { continue }
+                seen.insert(entry.id)
+                result.append(FeaturedSeries(catalog: entry, reason: "Del catálogo"))
+            }
+        }
+        #endif
+
+        // 4. Newest / recently added series from the server rows.
+        for title in ["Últimos agregados", "Series", "Visto recientemente"] {
+            guard result.count < 5,
+                  let row = libraryModel.rows.first(where: { $0.title == title }) else { continue }
+            for series in row.items where result.count < 5 {
+                append(
+                    series,
+                    resumeEpisode: resumeEpisodes.first(where: { $0.seriesName == series.name }),
+                    reason: "Serie nueva"
+                )
+            }
         }
 
-        return pool.prefix(5).map { series in
-            FeaturedSeries(
-                series: series,
-                resumeEpisode: resumeEpisodes.first(where: { $0.seriesName == series.name })
-            )
-        }
+        return result
     }
 
     private func openHero(_ item: FeaturedSeries) {
+        if let catalog = item.catalog {
+            #if os(iOS) || os(macOS)
+            navigationPath.append(catalog)
+            #endif
+            return
+        }
+        guard let media = item.media else { return }
         if let episode = item.resumeEpisode {
             directItem = episode
+        } else if media.type == "Movie" {
+            directItem = media
         } else {
-            navigationPath.append(item.series)
+            navigationPath.append(media)
         }
     }
 
     private func openHeroDetail(_ item: FeaturedSeries) {
-        navigationPath.append(item.series)
+        if let catalog = item.catalog {
+            #if os(iOS) || os(macOS)
+            navigationPath.append(catalog)
+            #endif
+            return
+        }
+        if let media = item.media {
+            navigationPath.append(media)
+        }
     }
 
     private func displayTitle(for rowTitle: String) -> String {
@@ -714,6 +762,14 @@ struct HomeView: View {
         Task {
             try? await Task.sleep(for: .seconds(2))
             await libraryModel.refreshResume(force: true)
+        }
+    }
+
+    private func openRelatedFromDirectPlayer(_ item: JellyfinMediaItem) {
+        directItem = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            navigationPath.append(item)
         }
     }
 }

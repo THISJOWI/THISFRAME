@@ -263,7 +263,8 @@ private struct TMDBEntry: Decodable {
             tmdbId: String(id),
             imdbId: nil,
             genreIds: genreIds ?? [],
-            originalLanguage: originalLanguage
+            originalLanguage: originalLanguage,
+            voteAverage: voteAverage
         )
     }
 

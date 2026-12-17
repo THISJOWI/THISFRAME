@@ -8,6 +8,9 @@ struct DetailView: View {
     let token: String
     let userId: String
     var onPlayerDismiss: (() -> Void)? = nil
+    /// Opens a related title from the post-playback shelf (forwards up to
+    /// the owning navigation stack after the player closes).
+    var onOpenRelated: ((JellyfinMediaItem) -> Void)? = nil
     /// Handoff: playback position (seconds) published by another device.
     /// Non-nil → start playback automatically (max with server resume) once
     /// the detail loads, instead of just showing the screen.
@@ -178,6 +181,13 @@ struct DetailView: View {
                         Task { await playEpisode(episode) }
                     },
                     subtitle: playerSubtitle,
+                    onOpenRelated: { related in
+                        withAnimation { showPlayer = false }
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(250))
+                            onOpenRelated?(related)
+                        }
+                    },
                     receivedViaHandoff: startedViaHandoff
                 )
                 .ignoresSafeArea()
@@ -224,6 +234,13 @@ struct DetailView: View {
                             Task { await playEpisode(episode) }
                         },
                         subtitle: playerSubtitle,
+                        onOpenRelated: { related in
+                            withAnimation { showPlayer = false }
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(250))
+                                onOpenRelated?(related)
+                            }
+                        },
                         receivedViaHandoff: startedViaHandoff
                     )
                     .ignoresSafeArea()
@@ -1023,7 +1040,7 @@ struct DetailView: View {
         nextEpisode = nextEpisodeAfter(episode)
         previousEpisode = previousEpisodeBefore(episode)
         startedViaHandoff = false
-        await preparePlayback(itemId: episode.id, startPosition: episode.resumePositionSeconds)
+        await preparePlayback(itemId: episode.id, startPosition: episode.playbackStartPosition)
     }
 
     /// Next episode in the currently listed season order, if any.

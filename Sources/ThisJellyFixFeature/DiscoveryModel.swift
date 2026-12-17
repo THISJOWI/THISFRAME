@@ -142,6 +142,47 @@ public final class DiscoveryModel: ObservableObject {
         catalogError = nil
     }
 
+    // MARK: - Post-playback related shelf
+
+    /// Downloaded titles related to what just finished playing.
+    ///
+    /// Resolves the playing item against the current library (an episode maps
+    /// to its series), narrows the library to titles whose download already
+    /// finished, and ranks them with `LibraryRecommender.related`.
+    public func relatedDownloaded(
+        itemId: String?,
+        title: String,
+        seriesName: String?,
+        limit: Int = 8
+    ) async -> [JellyfinMediaItem] {
+        let items = await library()
+        var seed = itemId.flatMap { id in items.first(where: { $0.id == id }) }
+        if seed?.type == "Episode" || seriesName != nil {
+            let targetSeries = seed?.seriesName ?? seriesName
+            if let targetSeries,
+               let series = items.first(where: { $0.type == "Series" && $0.name == targetSeries }) {
+                seed = series
+            } else if let episode = seed {
+                seed = JellyfinMediaItem(
+                    id: episode.id,
+                    name: targetSeries ?? title,
+                    type: "Series",
+                    genres: episode.genres,
+                    providerIds: episode.providerIds
+                )
+            }
+        }
+        if seed == nil {
+            seed = items.first(where: { $0.name == title })
+        }
+        guard let seed else { return [] }
+        let downloaded = LibraryRecommender.downloadedItems(
+            from: items,
+            entries: coordinator.entries
+        )
+        return LibraryRecommender.related(to: seed, from: downloaded, limit: limit)
+    }
+
     // MARK: - Downloads
 
     public func submit(_ item: CatalogItem, options: AddOptions? = nil) async throws {

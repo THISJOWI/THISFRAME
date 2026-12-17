@@ -155,6 +155,62 @@ struct SkipSettingsSection: View {
     }
 }
 
+// MARK: - Seek Step Settings
+
+/// User-selected skip amounts for the backward/forward buttons, double tap
+/// and keyboard/remote transport. Shared by the player settings sheet.
+struct SeekSettingsSection: View {
+    @AppStorage(SeekSettings.Key.forward) private var forwardSeconds = 30
+    @AppStorage(SeekSettings.Key.backward) private var backwardSeconds = 15
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Retroceder y avanzar")
+                .font(.headline)
+
+            seekRow(
+                title: "Retroceder",
+                icon: SeekSettings.symbolName(seconds: backwardSeconds, forward: false),
+                selection: $backwardSeconds
+            )
+
+            Divider()
+
+            seekRow(
+                title: "Avanzar",
+                icon: SeekSettings.symbolName(seconds: forwardSeconds, forward: true),
+                selection: $forwardSeconds
+            )
+
+            Text("Se aplica a los botones del reproductor, doble toque y controles remotos.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(16)
+        .background(MareaTheme.Colors.overlayFill, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 24)
+    }
+
+    private func seekRow(
+        title: String,
+        icon: String,
+        selection: Binding<Int>
+    ) -> some View {
+        HStack(spacing: 12) {
+            Label(title, systemImage: icon)
+            Spacer()
+            Picker(title, selection: selection) {
+                ForEach(SeekSettings.options, id: \.self) { seconds in
+                    Text("\(seconds) s").tag(seconds)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .tint(MareaTheme.Colors.accentText)
+        }
+    }
+}
+
 // MARK: - Language Settings
 
 struct LanguageSettingsSection: View {

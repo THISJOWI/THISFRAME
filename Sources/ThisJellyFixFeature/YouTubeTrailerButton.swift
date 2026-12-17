@@ -9,6 +9,8 @@ struct YouTubeTrailerButton: View {
     let title: String
     let tmdbId: String?
     let kind: CatalogItem.Kind
+    /// Compact circular icon (hero) instead of the labelled capsule.
+    var iconOnly: Bool = false
 
     @Environment(\.openURL) private var openURL
     @State private var isLoading = false
@@ -17,22 +19,39 @@ struct YouTubeTrailerButton: View {
         Button {
             Task { await openTrailer() }
         } label: {
-            Group {
-                if isLoading {
-                    ProgressView().tint(.white)
-                } else {
-                    Label("Ver tráiler", systemImage: "play.rectangle.fill")
+            if iconOnly {
+                Group {
+                    if isLoading {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: "play.rectangle.fill")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
                 }
+                .frame(width: 46, height: 46)
+                .background(.black.opacity(0.36), in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.32), lineWidth: 0.75))
+                .contentShape(Circle())
+            } else {
+                Group {
+                    if isLoading {
+                        ProgressView().tint(.white)
+                    } else {
+                        Label("Ver tráiler", systemImage: "play.rectangle.fill")
+                    }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(.black.opacity(0.36), in: Capsule())
+                .overlay(Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 0.75))
             }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .frame(minHeight: 44)
-            .background(.black.opacity(0.36), in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.32), lineWidth: 0.75))
         }
         .mareaCardButtonStyle()
         .disabled(isLoading)
+        .accessibilityLabel("Ver tráiler")
         .accessibilityHint("Abre el tráiler en YouTube")
     }
 

@@ -36,6 +36,19 @@ public enum MediaCardLayout {
         case flexible
     }
 
+
+    // MARK: - Designed widths
+
+    /// Portrait poster widths used by the horizontally scrolling shelves.
+    /// Phone-sized poster cards are tuned so ~3½ covers are visible at once
+    /// on a standard iPhone width (a peek of the next card invites scrolling).
+    public static let phonePosterWidth: CGFloat = 96
+    public static let phoneLandscapeWidth: CGFloat = 220
+    public static let macPosterWidth: CGFloat = 150
+    public static let macLandscapeWidth: CGFloat = 300
+    public static let tvPosterWidth: CGFloat = 220
+    public static let tvLandscapeWidth: CGFloat = 360
+
     /// Height a card of `width` needs for `shape`.
     public static func height(forWidth width: CGFloat, shape: Shape) -> CGFloat {
         guard width > 0 else { return 0 }

@@ -18,7 +18,8 @@ final class TMDBMetadataProviderTests: XCTestCase {
           "results": [
             {"id": 1396, "media_type": "tv", "name": "Breaking Bad",
              "first_air_date": "2008-01-20", "overview": "o", "poster_path": "/s.jpg",
-             "backdrop_path": "/b.jpg", "genre_ids": [18], "original_language": "en"}
+             "backdrop_path": "/b.jpg", "genre_ids": [18], "original_language": "en",
+             "vote_average": 8.6}
           ]
         }
         """)
@@ -33,6 +34,7 @@ final class TMDBMetadataProviderTests: XCTestCase {
         XCTAssertEqual(items[0].title, "Breaking Bad")
         XCTAssertEqual(items[0].year, 2008)
         XCTAssertEqual(items[0].tmdbId, "1396")
+        XCTAssertEqual(items[0].voteAverage, 8.6)
         XCTAssertEqual(items[0].posterURL?.absoluteString, "https://image.tmdb.org/t/p/w500/s.jpg")
         XCTAssertEqual(items[0].backdropURL?.absoluteString, "https://image.tmdb.org/t/p/w780/b.jpg")
         XCTAssertEqual(items[0].genreIds, [18])

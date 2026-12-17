@@ -112,4 +112,74 @@ public enum LibraryRecommender {
             return LibraryRecommendation(item: entry.item, score: entry.score, reason: reason)
         }
     }
+
+    /// Related library titles for a post-playback "what's next" shelf.
+    ///
+    /// Tries to match the seed's genres: shared genres score highest, then a
+    /// same-type bonus (series → series, movie → movie) and community
+    /// rating. The seed itself is always excluded. When the seed has no
+    /// genre metadata (or nothing shares a genre) the list falls back to the
+    /// best-rated remaining candidates so the shelf is never surprisingly
+    /// empty for a populated library.
+    public static func related(
+        to seed: JellyfinMediaItem,
+        from library: [JellyfinMediaItem],
+        limit: Int = 8
+    ) -> [JellyfinMediaItem] {
+        guard limit > 0 else { return [] }
+        let seedGenres = Set((seed.genres ?? []).map { $0.lowercased() })
+        let seedTmdb = seed.tmdbId?.lowercased()
+        let candidates = library.filter { candidate in
+            guard candidate.type == "Movie" || candidate.type == "Series" else { return false }
+            guard candidate.id != seed.id else { return false }
+            if let seedTmdb, let other = candidate.tmdbId?.lowercased(), seedTmdb == other {
+                return false
+            }
+            return true
+        }
+        guard !candidates.isEmpty else { return [] }
+
+        let scored: [(item: JellyfinMediaItem, shared: Int, score: Double)] = candidates.map { candidate in
+            let genres = Set((candidate.genres ?? []).map { $0.lowercased() })
+            let shared = seedGenres.isEmpty ? 0 : seedGenres.intersection(genres).count
+            let sameType = candidate.type == seed.type ? 0.5 : 0.0
+            let rating = (candidate.communityRating ?? 0) / 10.0
+            return (candidate, shared, Double(shared) * 10.0 + sameType + rating)
+        }
+
+        let withShared = scored.filter { $0.shared > 0 }
+        let rankedPool = withShared.isEmpty ? scored : withShared
+
+        return rankedPool
+            .sorted { lhs, rhs in
+                if lhs.score != rhs.score { return lhs.score > rhs.score }
+                let lr = lhs.item.communityRating ?? 0
+                let rr = rhs.item.communityRating ?? 0
+                if lr != rr { return lr > rr }
+                if lhs.item.name != rhs.item.name { return lhs.item.name < rhs.item.name }
+                return lhs.item.id < rhs.item.id
+            }
+            .prefix(limit)
+            .map(\.item)
+    }
+
+    /// Library titles whose download already finished (`.completed` or
+    /// `.available`), matched by TMDB id first and exact title second. Used
+    /// by the post-playback related shelf.
+    public static func downloadedItems(
+        from library: [JellyfinMediaItem],
+        entries: [DownloadEntry]
+    ) -> [JellyfinMediaItem] {
+        let finished = entries.filter {
+            $0.state == .completed || $0.state == .available
+        }
+        guard !finished.isEmpty else { return [] }
+        let tmdbIds = Set(finished.compactMap { $0.tmdbId?.lowercased() })
+        let titles = Set(finished.map { $0.title.lowercased() })
+        return library.filter { item in
+            guard item.type == "Movie" || item.type == "Series" else { return false }
+            if let tmdb = item.tmdbId?.lowercased(), tmdbIds.contains(tmdb) { return true }
+            return titles.contains(item.name.lowercased())
+        }
+    }
 }

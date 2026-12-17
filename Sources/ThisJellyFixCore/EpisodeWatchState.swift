@@ -47,4 +47,16 @@ public extension JellyfinEpisode {
         }
         return .inProgress(fraction: fraction.map { min(max($0, 0), 1) })
     }
+
+    /// Where playback should begin when this episode is opened.
+    ///
+    /// Only a genuinely in-progress episode resumes. A watched one keeps a
+    /// residual position on the server, but starting there would drop the
+    /// viewer at the end of the episode: nothing left to advance, and the
+    /// intro segment already behind the playhead (so "Saltar intro" never
+    /// appears). Watched/unwatched episodes start from the beginning.
+    var playbackStartPosition: Double? {
+        if case .inProgress = watchState { return resumePositionSeconds }
+        return nil
+    }
 }

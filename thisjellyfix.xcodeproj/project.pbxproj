@@ -106,6 +106,7 @@
 		2F8BF3BD794A5424B5B100D7 /* SpotlightIndexer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06CCF4862B340A13FF9A2B50 /* SpotlightIndexer.swift */; };
 		2F9B4223AC85D9C2E9D7EB48 /* HandoffResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBBD2C4E8CBC681A8161FEE4 /* HandoffResolver.swift */; };
 		2FA18B01DA75DE4E0D9B61BB /* JellyfinPlaybackClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 708CC6C4AD140C5FD530E54A /* JellyfinPlaybackClient.swift */; };
+		2FACB763AE116715259E8AE8 /* SeekSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B851A641C76FDC53F3E1DDFC /* SeekSettings.swift */; };
 		2FC679D3A90C5EEA80C5A69C /* IntegrationsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F1129D7EB9075EC47D94476 /* IntegrationsSection.swift */; };
 		2FC87AC508DCC53AA0B2C689 /* ScrollOffsetKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = F773E7B7A02CB47E5085C0B5 /* ScrollOffsetKey.swift */; };
 		2FCA1EF38BB9E1BC6D984761 /* Networking-tvOS.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 51695B1995A40FA7BE06F2FD /* Networking-tvOS.framework */; };
@@ -167,6 +168,7 @@
 		440385A9ED0DA818D9C8AE46 /* DiscoveryLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = F06FFF2FAACA654B124DF81D /* DiscoveryLoader.swift */; };
 		4418486CA39CB08E1B0D1998 /* ChapterClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = FD507E29FA9412A60002A5DA /* ChapterClassifier.swift */; };
 		44220C3EDDC8F138FB3B7810 /* Networking-tvOS.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 51695B1995A40FA7BE06F2FD /* Networking-tvOS.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		44A6934857029B80ED827687 /* SeekSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B851A641C76FDC53F3E1DDFC /* SeekSettings.swift */; };
 		44EB8D6D62412BCB343CAE70 /* AVPlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA99768D0EA2FADC0CE71344 /* AVPlaybackEngine.swift */; };
 		4518653DBFBBFAF9B7AD2C74 /* Networking-iOS.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A23B93170F6FEA62AF418B4E /* Networking-iOS.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		46C9F70178271197D9788E25 /* HandoffActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33CCF05E90E5A2BF897FAF75 /* HandoffActivity.swift */; };
@@ -356,6 +358,7 @@
 		88B82C40F6B87E4514865B56 /* Discovery-visionOS.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9F129648C9CE2188D4CABACC /* Discovery-visionOS.framework */; };
 		898117BD1B54C351B14A98AA /* PlaybackPlanResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 486B545569E0B384484DA5FD /* PlaybackPlanResolver.swift */; };
 		899728756CBD6286642CC3C6 /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB4C1DE92983F2B02F9FAF05 /* LoginView.swift */; };
+		8A02AA1B58AE808F9033F4FD /* SeekSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B851A641C76FDC53F3E1DDFC /* SeekSettings.swift */; };
 		8A8D4E78A5901C96C7CF9530 /* CardBadge.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60780887A822E72106060F1 /* CardBadge.swift */; };
 		8B399410D77DBE401E51A7CE /* AdaptiveColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 822468488001FD86C270A839 /* AdaptiveColor.swift */; };
 		8B82B802156420D3DAF61EA7 /* PressableCardStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F699336BE4EC4B4B151858D /* PressableCardStyle.swift */; };
@@ -437,6 +440,7 @@
 		B279529B6A375F27EF3DF3DA /* SubtitleSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABD8C3C0F1C8346A94B99DDA /* SubtitleSelection.swift */; };
 		B2890E76911056F70BABF631 /* SubtitleProvidersSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70CD3E6E34747A9234081146 /* SubtitleProvidersSection.swift */; };
 		B2EC1351468E1B50F31A17C3 /* LocalNetworkAuthorizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 379AFC1970CB1DF9D980EF87 /* LocalNetworkAuthorizer.swift */; };
+		B3AFD50E770F9E01AFBEBE86 /* SeekSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B851A641C76FDC53F3E1DDFC /* SeekSettings.swift */; };
 		B3BC3C434EC0128A78E7DF34 /* Feature-iOS.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 29B8B6D4F2BC57EE6634479D /* Feature-iOS.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B5C22A57C038B2F7DAA2F9F8 /* EpisodeWatchState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 420B9F9933D4CA3491FDD3FD /* EpisodeWatchState.swift */; };
 		B62A3723924A88932A6EE629 /* ListsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9EACC0B2076B6C3D189F232 /* ListsView.swift */; };
@@ -1219,6 +1223,7 @@
 		B1F1F56FBAE5B47C8F09263E /* MareaMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MareaMotion.swift; sourceTree = "<group>"; };
 		B60780887A822E72106060F1 /* CardBadge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardBadge.swift; sourceTree = "<group>"; };
 		B71D104271677F57BC127771 /* DownloadsButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadsButton.swift; sourceTree = "<group>"; };
+		B851A641C76FDC53F3E1DDFC /* SeekSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeekSettings.swift; sourceTree = "<group>"; };
 		B94477E64C8FC763937E59CB /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
 		BA95529E78948EB1C050098F /* JellyfinServerProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JellyfinServerProbe.swift; sourceTree = "<group>"; };
 		BB3A0A16B843E324C3DA2694 /* TMDBMetadataProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TMDBMetadataProvider.swift; sourceTree = "<group>"; };
@@ -1549,6 +1554,7 @@
 				325842C2350EA466B9161BAF /* PlaybackStreamPicker.swift */,
 				7A917376E4B774AA2022C981 /* RemoteSubtitle.swift */,
 				463AD44C3A21E49400899BBF /* SavedServersStore.swift */,
+				B851A641C76FDC53F3E1DDFC /* SeekSettings.swift */,
 				79376088B951694B385D36F4 /* SegmentDetector.swift */,
 				73DDE86CE7705FE952478E82 /* SegmentMarker.swift */,
 				8FD26F79BC0E2B3DBA9A8B12 /* ServerSession.swift */,
@@ -2635,6 +2641,7 @@
 				EA8A50E4C7D36D2043DD7AA2 /* RemoteSubtitle.swift in Sources */,
 				602D99B0662983D39755F2A7 /* ResumePlaybackIntent.swift in Sources */,
 				EB7E0D866FCD4CAD0FC10F14 /* SavedServersStore.swift in Sources */,
+				44A6934857029B80ED827687 /* SeekSettings.swift in Sources */,
 				2B1556518F54F76E4C71477D /* SegmentDetector.swift in Sources */,
 				4A4BB3BE5B8F4CDFC9CF4EC0 /* SegmentMarker.swift in Sources */,
 				474BBBAF7AB1582DBD2C3A22 /* ServerSession.swift in Sources */,
@@ -2870,6 +2877,7 @@
 				61B88D0C5F572D17018F6EDB /* RemoteSubtitle.swift in Sources */,
 				DEE510962BE8749C9B6C7BAF /* ResumePlaybackIntent.swift in Sources */,
 				8E330340E42749A61A0D54D8 /* SavedServersStore.swift in Sources */,
+				2FACB763AE116715259E8AE8 /* SeekSettings.swift in Sources */,
 				AD848E30F29F5525F312183A /* SegmentDetector.swift in Sources */,
 				CA2EE6B119114DCDF2EC0D62 /* SegmentMarker.swift in Sources */,
 				A2BFB77921919B29BA144B2D /* ServerSession.swift in Sources */,
@@ -2933,6 +2941,7 @@
 				786A67089346B13AA425E362 /* RemoteSubtitle.swift in Sources */,
 				D2F132E1119718B9440671E4 /* ResumePlaybackIntent.swift in Sources */,
 				74863A1AD0D4338C7CE39608 /* SavedServersStore.swift in Sources */,
+				8A02AA1B58AE808F9033F4FD /* SeekSettings.swift in Sources */,
 				D08B36AD48DCA2B1EE3580AC /* SegmentDetector.swift in Sources */,
 				57BE36F006B7A5621EB895EF /* SegmentMarker.swift in Sources */,
 				43DBDD880BD21E5B2485F74E /* ServerSession.swift in Sources */,
@@ -3004,6 +3013,7 @@
 				C14B4FEA10B0554E0CCFBA6B /* RemoteSubtitle.swift in Sources */,
 				6FD1DEE8F4404D2723B22F45 /* ResumePlaybackIntent.swift in Sources */,
 				6E49C67AD8F9EE617F00B66F /* SavedServersStore.swift in Sources */,
+				B3AFD50E770F9E01AFBEBE86 /* SeekSettings.swift in Sources */,
 				1ED4A5B65CF03E5BE3A23483 /* SegmentDetector.swift in Sources */,
 				5E74463CB3FCA150D1F797F6 /* SegmentMarker.swift in Sources */,
 				E6C5945FE5D0CB1DA27FE350 /* ServerSession.swift in Sources */,

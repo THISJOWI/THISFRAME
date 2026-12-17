@@ -14,6 +14,8 @@ struct DirectPlayer: View {
     let token: String
     let userId: String
     var onClosed: () -> Void = {}
+    /// Opens a downloaded related title from the post-playback shelf.
+    var onOpenRelated: ((JellyfinMediaItem) -> Void)? = nil
 
     @State private var currentItemId: String
     @State private var currentTitle: String
@@ -34,13 +36,15 @@ struct DirectPlayer: View {
         serverURL: URL,
         token: String,
         userId: String,
-        onClosed: @escaping () -> Void = {}
+        onClosed: @escaping () -> Void = {},
+        onOpenRelated: ((JellyfinMediaItem) -> Void)? = nil
     ) {
         self.item = item
         self.serverURL = serverURL
         self.token = token
         self.userId = userId
         self.onClosed = onClosed
+        self.onOpenRelated = onOpenRelated
         _currentItemId = State(initialValue: item.id)
         _currentTitle = State(initialValue: item.type == "Episode" ? item.episodeDisplayTitle : item.name)
         _currentStartPosition = State(initialValue: item.resumePositionSeconds)
@@ -76,7 +80,10 @@ struct DirectPlayer: View {
                         Task { await play(episode) }
                     },
                     seasonEpisodes: seasonEpisodes,
-                    subtitle: playerSubtitle
+                    subtitle: playerSubtitle,
+                    onOpenRelated: { related in
+                        onOpenRelated?(related)
+                    }
                 )
                 .ignoresSafeArea()
             } else if let errorMessage {
@@ -171,7 +178,7 @@ struct DirectPlayer: View {
     private func play(_ episode: JellyfinEpisode) async {
         currentItemId = episode.id
         currentTitle = episode.displayTitle
-        currentStartPosition = episode.resumePositionSeconds
+        currentStartPosition = episode.playbackStartPosition
 
         if let index = seasonEpisodes.firstIndex(where: { $0.id == episode.id }) {
             nextEpisode = index + 1 < seasonEpisodes.count ? seasonEpisodes[index + 1] : nil

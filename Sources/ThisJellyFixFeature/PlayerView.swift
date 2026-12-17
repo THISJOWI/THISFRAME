@@ -68,6 +68,8 @@ struct PlayerView: View {
     var seasonEpisodes: [JellyfinEpisode] = []
     /// Series name shown under the episode/movie title in the controls.
     var subtitle: String? = nil
+    /// Opens a downloaded related title from the post-playback shelf.
+    var onOpenRelated: ((JellyfinMediaItem) -> Void)? = nil
     /// true when this playback session started from a received handoff
     /// continuation: the receiver must never yield back to the sender's
     /// still-active session (both devices would stop otherwise).
@@ -104,6 +106,21 @@ struct PlayerView: View {
     /// @AppStorage watches UserDefaults live — the overlay updates the moment
     /// the user changes it in Settings without restarting playback.
     @AppStorage(SubtitleSizeSettings.Key.relativeSize) private var subtitleSizeRaw: Double = 1.0
+    /// Seek step preferences — persisted and live-reloaded while playing.
+    @AppStorage(SeekSettings.Key.forward) private var seekForwardRaw: Int = 30
+    @AppStorage(SeekSettings.Key.backward) private var seekBackwardRaw: Int = 15
+
+    private var seekForwardSeconds: Int {
+        SeekSettings(forwardSeconds: seekForwardRaw, backwardSeconds: seekBackwardRaw).forwardSeconds
+    }
+    private var seekBackwardSeconds: Int {
+        SeekSettings(forwardSeconds: seekForwardRaw, backwardSeconds: seekBackwardRaw).backwardSeconds
+    }
+
+    @Environment(DiscoveryModel.self) private var discovery: DiscoveryModel?
+    @State private var showingPlaybackSettings = false
+    @State private var relatedItems: [JellyfinMediaItem] = []
+    @State private var showingPostPlayback = false
 
     private var subtitleFontSize: CGFloat {
         let base: CGFloat = 17
@@ -146,6 +163,7 @@ struct PlayerView: View {
         onPlayEpisode: ((JellyfinEpisode) -> Void)? = nil,
         seasonEpisodes: [JellyfinEpisode] = [],
         subtitle: String? = nil,
+        onOpenRelated: ((JellyfinMediaItem) -> Void)? = nil,
         receivedViaHandoff: Bool = false,
         restoredViewModel: PlayerViewModel? = nil
     ) {
@@ -170,6 +188,7 @@ struct PlayerView: View {
         self.onPlayEpisode = onPlayEpisode
         self.seasonEpisodes = seasonEpisodes
         self.subtitle = subtitle
+        self.onOpenRelated = onOpenRelated
         self.receivedViaHandoff = receivedViaHandoff
         #if os(iOS)
         self.restoredViewModel = restoredViewModel
@@ -307,7 +326,7 @@ struct PlayerView: View {
                         .font(.headline)
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                    Text("Siguiente episodio")
+                    Text(viewModel.swapLabel ?? "Siguiente episodio")
                         .font(.subheadline)
                         .foregroundStyle(.white.opacity(0.7))
                 }
@@ -322,6 +341,13 @@ struct PlayerView: View {
     /// playback feature.
     @ViewBuilder
     private var playbackOptionsMenu: some View {
+        Button {
+            showingPlaybackSettings = true
+        } label: {
+            Label("Ajustes de reproducción", systemImage: "slider.horizontal.3")
+        }
+        Divider()
+
         Button {
             viewModel.showQualityPicker = true
         } label: {
@@ -470,6 +496,12 @@ struct PlayerView: View {
             onPlayNext: { viewModel.playNextNow() },
             onShowEpisodeList: { showingEpisodeList = true },
             onSeekFeedback: { showSeekFeedback($0) },
+            backwardStep: seekBackwardSeconds,
+            forwardStep: seekForwardSeconds,
+            onShowSettings: {
+                viewModel.showControls = true
+                showingPlaybackSettings = true
+            }
         )
         .opacity(viewModel.showControls ? 1 : 0)
         .allowsHitTesting(viewModel.showControls)
@@ -524,10 +556,17 @@ struct PlayerView: View {
             // `onAirPlayPresenting` keeps the controls from hiding.
             .overlay { controlsOverlay }
 
-            // Seek HUD
+            // Seek HUD — anchored to the side the jump came from (the
+            // backward / forward transport icon) and springs out from it.
             .overlay {
                 if let seek = seekIndicator {
                     SeekHUD(seconds: seek.seconds, isForward: seek.isForward)
+                        .frame(
+                            maxWidth: .infinity,
+                            maxHeight: .infinity,
+                            alignment: seek.isForward ? .trailing : .leading
+                        )
+                        .padding(.horizontal, 64)
                 }
             }
 
@@ -593,12 +632,37 @@ struct PlayerView: View {
                         segment: segment,
                         countdown: viewModel.segmentCountdown,
                         hasNextEpisode: viewModel.hasNextEpisode,
-                        onSkip: { viewModel.skipActiveSegment() },
+                        onSkip: {
+                            let target = segment.end ?? max(0, viewModel.duration - 0.5)
+                            let delta = target - viewModel.currentTime
+                            viewModel.skipActiveSegment()
+                            if delta > 0.5 { showSeekFeedback(delta) }
+                        },
                         onPlayNext: { viewModel.playNextEpisode() }
                     )
                     .transition(.opacity)
                     .padding(.trailing, 24)
                     .padding(.bottom, viewModel.showControls ? 140 : 32)
+                }
+            }
+
+            // Auto-advance countdown — Netflix-style cancelable card shown
+            // after the real end. Lifted above the skip overlay when both
+            // happen to be visible; any screen tap or seek also cancels it.
+            .overlay(alignment: .bottomTrailing) {
+                if let countdown = viewModel.autoAdvanceCountdown, viewModel.hasNextEpisode {
+                    AutoAdvanceCard(
+                        countdown: countdown,
+                        onPlayNow: { viewModel.playNextNow() },
+                        onCancel: { viewModel.cancelAutoAdvance() }
+                    )
+                    .transition(.opacity)
+                    .padding(.trailing, 24)
+                    .padding(
+                        .bottom,
+                        (viewModel.showControls ? 140 : 32)
+                            + (viewModel.activeSegment != nil ? 74 : 0)
+                    )
                 }
             }
 
@@ -690,11 +754,15 @@ struct PlayerView: View {
                 return .handled
             }
             .onKeyPress(.leftArrow) {
-                Task { await viewModel.seekRelative(-10) }
+                let delta = -Double(seekBackwardSeconds)
+                Task { await viewModel.seekRelative(delta) }
+                showSeekFeedback(delta)
                 return .handled
             }
             .onKeyPress(.rightArrow) {
-                Task { await viewModel.seekRelative(10) }
+                let delta = Double(seekForwardSeconds)
+                Task { await viewModel.seekRelative(delta) }
+                showSeekFeedback(delta)
                 return .handled
             }
             #endif
@@ -753,6 +821,10 @@ struct PlayerView: View {
             wireNextEpisode()
         }
         .onDisappear(perform: handlePlayerDisappear)
+        .onChange(of: viewModel.playbackCompleted) { _, completed in
+            guard completed else { return }
+            Task { await loadRelatedAfterCompletion() }
+        }
         .onChange(of: viewModel.isPlaying) { _, playing in
             // Show controls when playback pauses/stops unexpectedly (buffering, error)
             if wasPlaying && !playing {
@@ -783,6 +855,33 @@ struct PlayerView: View {
         // re-claims it in configureNowPlaying.
         .onDisappear {
             HandoffCenter.shared.setPlaybackActive(false)
+        }
+        .overlay {
+            if showingPostPlayback, !relatedItems.isEmpty {
+                PostPlaybackOverlay(
+                    items: relatedItems,
+                    serverURL: serverURL,
+                    onPlay: { item in
+                        withAnimation(MareaMotion.standard) {
+                            showingPostPlayback = false
+                        }
+                        if let onOpenRelated {
+                            onOpenRelated(item)
+                        } else {
+                            dismissPlayer()
+                        }
+                    },
+                    onDismiss: {
+                        withAnimation(MareaMotion.standard) {
+                            showingPostPlayback = false
+                        }
+                    }
+                )
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
+        .sheet(isPresented: $showingPlaybackSettings) {
+            PlaybackSettingsSheet(viewModel: viewModel)
         }
         .sheet(isPresented: $viewModel.showAudioPicker) {
             AudioPickerSheet(
@@ -860,7 +959,11 @@ struct PlayerView: View {
         #if os(tvOS)
         Color.clear
             .contentShape(Rectangle())
-            .onTapGesture { togglePlayerControls() }
+            .onTapGesture {
+                // Screen tap while the countdown runs → stay on this episode.
+                viewModel.cancelAutoAdvance()
+                togglePlayerControls()
+            }
             .contextMenu { playbackOptionsMenu }
         #else
         GeometryReader { geometry in
@@ -879,10 +982,15 @@ struct PlayerView: View {
             .onEnded { result in
                 switch result {
                 case .first(let value):
-                    let delta = value.location.x < width / 2 ? -15.0 : 15.0
+                    let delta = value.location.x < width / 2
+                        ? -Double(seekBackwardSeconds)
+                        : Double(seekForwardSeconds)
                     Task { await viewModel.seekRelative(delta) }
                     showSeekFeedback(delta)
                 case .second:
+                    // Screen tap while the countdown runs → stay on this
+                    // episode (the seek above cancels too, via `seek`).
+                    viewModel.cancelAutoAdvance()
                     togglePlayerControls()
                 }
             }
@@ -926,6 +1034,22 @@ struct PlayerView: View {
             try? await Task.sleep(for: .seconds(0.85))
             guard !Task.isCancelled else { return }
             withAnimation(MareaMotion.fade) { seekIndicator = nil }
+        }
+    }
+
+    /// Natural end: look for downloaded library titles related to the item
+    /// that just finished and offer them before the user leaves the player.
+    private func loadRelatedAfterCompletion() async {
+        guard let discovery else { return }
+        let items = await discovery.relatedDownloaded(
+            itemId: itemId,
+            title: title,
+            seriesName: subtitle
+        )
+        guard !items.isEmpty else { return }
+        withAnimation(MareaMotion.standard) {
+            relatedItems = items
+            showingPostPlayback = true
         }
     }
 
@@ -1264,6 +1388,9 @@ private struct ControlsOverlay: View {
     var onShowEpisodeList: (() -> Void)? = nil
     /// Reports the seek delta so the host can animate its HUD.
     var onSeekFeedback: (Double) -> Void = { _ in }
+    var backwardStep: Int = 15
+    var forwardStep: Int = 30
+    var onShowSettings: () -> Void = {}
 
     var body: some View {
         VStack(spacing: 0) {
@@ -1352,8 +1479,11 @@ private struct ControlsOverlay: View {
                     .accessibilityLabel("AirPlay")
                 #endif
 
+                clusterButton("slider.horizontal.3", action: onShowSettings)
+                    .accessibilityLabel("Ajustes de reproducción")
+
                 Menu {
-                    Menu("Calidad · \(viewModel.selectedQuality.label)") {
+                    Menu {
                         ForEach(StreamQuality.allCases) { quality in
                             Button {
                                 Task { await viewModel.switchQuality(quality) }
@@ -1363,8 +1493,10 @@ private struct ControlsOverlay: View {
                                 } else { Text(quality.label) }
                             }
                         }
+                    } label: {
+                        Label("Calidad · \(viewModel.selectedQuality.label)", systemImage: "4k.tv")
                     }
-                    Menu("Velocidad · \(viewModel.playbackRate.formatted(.number.precision(.fractionLength(0...2))))×") {
+                    Menu {
                         ForEach([Float(0.5), 0.75, 1, 1.25, 1.5, 2], id: \.self) { rate in
                             Button {
                                 Task { await viewModel.setPlaybackRate(rate) }
@@ -1374,8 +1506,10 @@ private struct ControlsOverlay: View {
                                 else { Text(label) }
                             }
                         }
+                    } label: {
+                        Label("Velocidad · \(viewModel.playbackRate.formatted(.number.precision(.fractionLength(0...2))))×", systemImage: "gauge")
                     }
-                    Menu("Audio") {
+                    Menu {
                         ForEach(viewModel.availableAudioTracks) { track in
                             Button {
                                 Task { await viewModel.selectAudioTrack(track) }
@@ -1384,15 +1518,19 @@ private struct ControlsOverlay: View {
                                 else { Text(track.name) }
                             }
                         }
+                    } label: {
+                        Label("Audio", systemImage: "speaker.wave.2")
                     }
                     .disabled(viewModel.availableAudioTracks.isEmpty)
                     Menu {
                         SubtitleTrackMenuContent(viewModel: viewModel) {
                             viewModel.showSubtitlePicker = true
                         }
-                    } label: { Label("Subtítulos", systemImage: "captions.bubble") }
+                    } label: {
+                        Label("Subtítulos", systemImage: "captions.bubble")
+                    }
                 } label: {
-                    Image(systemName: "slider.horizontal.3")
+                    Image(systemName: "ellipsis.circle")
                         .font(.title3)
                         .foregroundStyle(.white)
                         .frame(width: 40, height: 40)
@@ -1425,7 +1563,11 @@ private struct ControlsOverlay: View {
 
     private var transportRow: some View {
         Group {
-        if viewModel.isBuffering || viewModel.isSeeking {
+        // Never cover visible playback with the spinner: a stale buffering
+        // flag while the playhead is actually running is ignored. While a
+        // hot swap runs, the swap cover already owns the only spinner.
+        if !viewModel.isSwitchingEpisode,
+           viewModel.isSeeking || (viewModel.isBuffering && !viewModel.isPlaying) {
             ProgressView()
                 .controlSize(.large)
                 .tint(.white)
@@ -1433,12 +1575,16 @@ private struct ControlsOverlay: View {
                 .accessibilityLabel(viewModel.isSeeking ? "Buscando" : "Cargando")
         } else {
         HStack(spacing: 40) {
-            transportButton(icon: "gobackward.15", size: 34, disabled: false) {
-                let target = max(0, viewModel.currentTime - 15)
+            transportButton(
+                icon: SeekSettings.symbolName(seconds: backwardStep, forward: false),
+                size: 34,
+                disabled: false
+            ) {
+                let target = max(0, viewModel.currentTime - Double(backwardStep))
                 Task { await viewModel.seek(to: target) }
-                onSeekFeedback(-15)
+                onSeekFeedback(-Double(backwardStep))
             }
-            .accessibilityLabel("Retroceder 15 segundos")
+            .accessibilityLabel("Retroceder \(backwardStep) segundos")
 
             Button(action: { Task { await viewModel.togglePlayPause() } }) {
                 Image(systemName: viewModel.isPlaying ? "pause.fill" : "play.fill")
@@ -1449,12 +1595,16 @@ private struct ControlsOverlay: View {
             }
             .accessibilityLabel(viewModel.isPlaying ? "Pausar" : "Reproducir")
 
-            transportButton(icon: "goforward.30", size: 34, disabled: false) {
-                let target = min(viewModel.duration, viewModel.currentTime + 30)
+            transportButton(
+                icon: SeekSettings.symbolName(seconds: forwardStep, forward: true),
+                size: 34,
+                disabled: false
+            ) {
+                let target = min(viewModel.duration, viewModel.currentTime + Double(forwardStep))
                 Task { await viewModel.seek(to: target) }
-                onSeekFeedback(30)
+                onSeekFeedback(Double(forwardStep))
             }
-            .accessibilityLabel("Avanzar 30 segundos")
+            .accessibilityLabel("Avanzar \(forwardStep) segundos")
         }
         }
         }
@@ -1672,19 +1822,27 @@ private struct SeekHUD: View {
         VStack(spacing: 4) {
             Image(systemName: isForward ? "goforward" : "gobackward")
                 .font(.system(size: 26, weight: .bold))
+                .symbolEffect(.bounce, value: seconds)
             Text("\(Int(seconds)) s")
                 .font(.caption.weight(.bold))
+                .contentTransition(.numericText())
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
-        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 12))
+        .background(.black.opacity(0.62), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14)
+                .strokeBorder(.white.opacity(0.15), lineWidth: 0.5)
+        )
         .transition(
             .asymmetric(
-                insertion: .scale(scale: 1.15)
+                insertion: .scale(scale: 0.7, anchor: isForward ? .trailing : .leading)
                     .combined(with: .opacity)
-                    .combined(with: .move(edge: isForward ? .trailing : .leading)),
-                removal: .opacity
+                    .combined(with: .offset(x: isForward ? 38 : -38)),
+                removal: .scale(scale: 0.9, anchor: isForward ? .trailing : .leading)
+                    .combined(with: .opacity)
+                    .combined(with: .offset(x: isForward ? 18 : -18))
             )
         )
     }
@@ -1693,6 +1851,54 @@ private struct SeekHUD: View {
 private struct SeekIndicator: Equatable {
     let seconds: Double
     let isForward: Bool
+}
+
+// MARK: - Auto-advance Countdown Card
+
+/// Netflix-style "next episode" card shown after the real end of an episode
+/// with a successor. Two ways out: play now, or cancel (also reachable by
+/// tapping the screen anywhere).
+private struct AutoAdvanceCard: View {
+    let countdown: Double
+    let onPlayNow: () -> Void
+    let onCancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 10) {
+            Text("Siguiente episodio en \(Int(countdown.rounded(.up)))s")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.black.opacity(0.6), in: Capsule())
+
+            HStack(spacing: 10) {
+                Button(action: onPlayNow) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "forward.end.fill")
+                            .font(.subheadline)
+                        Text("Reproducir ahora")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .background(.gray.opacity(0.55), in: Capsule())
+                    .foregroundStyle(.white)
+                }
+                .buttonStyle(.plain)
+
+                Button(action: onCancel) {
+                    Text("Cancelar")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 12)
+                        .background(.black.opacity(0.5), in: Capsule())
+                        .foregroundStyle(.white.opacity(0.85))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
 }
 
 // MARK: - Skip Segment Overlay
@@ -1752,11 +1958,97 @@ private struct SkipSegmentOverlay: View {
     }
 }
 
+// MARK: - Post-playback related shelf
+
+/// Netflix-style "what's next" shelf shown when a title reaches its natural
+/// end: downloaded library titles related to what just finished.
+private struct PostPlaybackOverlay: View {
+    let items: [JellyfinMediaItem]
+    let serverURL: URL?
+    let onPlay: (JellyfinMediaItem) -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            LinearGradient(
+                colors: [.black.opacity(0.35), .black.opacity(0.94)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onDismiss)
+
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("A continuación")
+                            .font(.title3.bold())
+                            .foregroundStyle(.white)
+                        Text("Descargados y relacionados con lo que acabas de ver")
+                            .font(.caption)
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                    Spacer()
+                    Button(action: onDismiss) {
+                        Image(systemName: "xmark")
+                            .font(.subheadline.weight(.bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 34, height: 34)
+                            .background(.white.opacity(0.16), in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Cerrar recomendaciones")
+                }
+                .padding(.horizontal, 20)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(alignment: .top, spacing: 10) {
+                        ForEach(items) { item in
+                            Button {
+                                onPlay(item)
+                            } label: {
+                                MediaCardView(
+                                    item: item,
+                                    imageURL: imageURL(for: item),
+                                    revealWithRow: false
+                                )
+                            }
+                            .mareaCardButtonStyle()
+                        }
+                    }
+                    .padding(.horizontal, 20)
+                    .scrollTargetLayout()
+                }
+                .scrollTargetBehavior(.viewAligned)
+            }
+            .padding(.top, 22)
+            .padding(.bottom, 22)
+            .background(
+                MareaTheme.Colors.background.opacity(0.96),
+                in: UnevenRoundedRectangle(
+                    topLeadingRadius: 22,
+                    bottomLeadingRadius: 0,
+                    bottomTrailingRadius: 0,
+                    topTrailingRadius: 22
+                )
+            )
+        }
+    }
+
+    private func imageURL(for item: JellyfinMediaItem) -> URL? {
+        guard let serverURL else { return nil }
+        return item.artworkURL(serverURL: serverURL)
+    }
+}
+
 // MARK: - Playback Settings Sheet
 
 private struct PlaybackSettingsSheet: View {
     @Bindable var viewModel: PlayerViewModel
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(SeekSettings.Key.forward) private var forwardSeconds: Int = 30
+    @AppStorage(SeekSettings.Key.backward) private var backwardSeconds: Int = 15
 
     var body: some View {
         NavigationStack {
@@ -1820,10 +2112,44 @@ private struct PlaybackSettingsSheet: View {
                     } label: {
                         panelRow(
                             "Subtítulos",
-                            icon: "text.bubble",
+                            icon: "captions.bubble",
                             value: currentSubtitleLabel,
                             chevron: true
                         )
+                    }
+                }
+
+                Section("Saltos") {
+                    Menu {
+                        ForEach(SeekSettings.options, id: \.self) { seconds in
+                            Button {
+                                backwardSeconds = seconds
+                            } label: {
+                                if seconds == backwardSeconds {
+                                    Label("\(seconds) s", systemImage: "checkmark")
+                                } else {
+                                    Text("\(seconds) s")
+                                }
+                            }
+                        }
+                    } label: {
+                        panelRow("Retroceder", icon: "gobackward", value: "\(backwardSeconds) s")
+                    }
+
+                    Menu {
+                        ForEach(SeekSettings.options, id: \.self) { seconds in
+                            Button {
+                                forwardSeconds = seconds
+                            } label: {
+                                if seconds == forwardSeconds {
+                                    Label("\(seconds) s", systemImage: "checkmark")
+                                } else {
+                                    Text("\(seconds) s")
+                                }
+                            }
+                        }
+                    } label: {
+                        panelRow("Avanzar", icon: "goforward", value: "\(forwardSeconds) s")
                     }
                 }
             }

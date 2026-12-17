@@ -89,17 +89,17 @@ struct RowSection: View {
 
     private var horizontalRows: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            // viewAligned gives Netflix-style peek: cards snap to the
-            // leading edge and the next one stays visible at the trailing.
-            LazyHStack(alignment: .top, spacing: 14) {
+            // Plain momentum scrolling, matching the catalogue shelves: no
+            // snapping, so a swipe glides instead of stopping card by card.
+            LazyHStack(alignment: .top, spacing: MareaTheme.Spacing.md) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     card(for: item, index: index)
                 }
             }
+            // Same leading inset as the row title above, so posters line up
+            // with their section text.
             .padding(.horizontal, MareaTheme.Spacing.xl)
-            .scrollTargetLayout()
         }
-        .scrollTargetBehavior(.viewAligned)
         #if os(tvOS)
         // PX-02: one focus section per row so the remote moves predictably
         // between shelves instead of getting stuck at the row edge.

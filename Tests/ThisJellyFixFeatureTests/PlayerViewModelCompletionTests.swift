@@ -65,6 +65,31 @@ final class PlayerViewModelCompletionTests: XCTestCase {
         XCTAssertEqual(reporter.stops.count, 1)
     }
 
+    func testCompletionPublishesPostPlaybackFlag() async {
+        let (vm, _) = makeVM(duration: 2400, currentTime: 2399)
+        XCTAssertFalse(vm.playbackCompleted)
+
+        vm.handleEngineState(.ended(itemID: "ep-1"))
+
+        XCTAssertTrue(vm.playbackCompleted)
+    }
+
+    func testSeekingWithoutAnItemStillClearsSeekFlag() async {
+        let vm = PlayerViewModel()
+        await vm.seek(to: 10)
+        XCTAssertFalse(vm.isSeeking)
+    }
+
+    func testStaleBufferingClearsWhenPlaybackResumes() {
+        let vm = PlayerViewModel()
+        vm.handleEngineState(.buffering)
+        XCTAssertTrue(vm.isBuffering)
+
+        vm.handleEngineState(.playing)
+        XCTAssertFalse(vm.isBuffering)
+        XCTAssertTrue(vm.isPlaying)
+    }
+
     func testCompletionCallbackFiresExactlyOnce() async {
         let (vm, _) = makeVM(duration: 2400, currentTime: 2399)
         var completions = 0

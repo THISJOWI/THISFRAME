@@ -11,10 +11,11 @@ struct PressableCardStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? pressedScale : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .brightness(configuration.isPressed ? 0.03 : 0)
             // Reduced motion: the card still reacts, but it does not move.
             .animation(
-                MareaMotion.resolve(MareaMotion.quick, reduceMotion: reduceMotion),
+                MareaMotion.resolve(MareaMotion.standard, reduceMotion: reduceMotion),
                 value: configuration.isPressed
             )
     }

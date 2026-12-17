@@ -67,6 +67,23 @@ final class MediaCardLayoutTests: XCTestCase {
         )
     }
 
+    // MARK: - Designed widths
+
+    func testPhonePosterWidthFitsThreeAndAHalfCovers() {
+        // Standard iPhone width, 16 pt leading inset, 10 pt card spacing:
+        // the tuned poster width must reveal 3½ covers (a half card peeks in).
+        let visible = (393.0 - 16.0 - 3.0 * 10.0) / Double(MediaCardLayout.phonePosterWidth)
+        XCTAssertGreaterThanOrEqual(visible, 3.5)
+        XCTAssertLessThan(visible, 4.0)
+    }
+
+    func testPosterWidthKeepsPosterShape() {
+        XCTAssertEqual(
+            MediaCardLayout.height(forWidth: MediaCardLayout.phonePosterWidth, shape: .poster),
+            144
+        )
+    }
+
     // MARK: - The URL
 
     func testArtworkURLAsksTheServerForTheExactAspect() throws {

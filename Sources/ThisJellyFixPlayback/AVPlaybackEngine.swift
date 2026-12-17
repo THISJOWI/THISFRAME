@@ -2,6 +2,26 @@ import AVFoundation
 import Foundation
 import ThisJellyFixCore
 
+
+/// One-shot continuation gate shared by AVPlayer's seek completion and a
+/// deadline so a lost completion callback can never hang a seek.
+private final class SeekContinuationGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Void, Never>?
+
+    init(_ continuation: CheckedContinuation<Void, Never>) {
+        self.continuation = continuation
+    }
+
+    func finish() {
+        lock.lock()
+        let cont = continuation
+        continuation = nil
+        lock.unlock()
+        cont?.resume()
+    }
+}
+
 /// AVPlayer-based playback engine — the ONLY engine post-VLCKit.
 ///
 /// One AVPlayer + one AVPlayerLayer for the whole app session: `prepare`
@@ -255,8 +275,15 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
         // segment boundary (especially relevant on tvOS/Apple TV).
         let tolerance = CMTime(seconds: 0.25, preferredTimescale: 600)
         await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+            // AVPlayer may never call the completion handler when the item is
+            // replaced/stopped mid-seek. Without a timeout the VM stayed
+            // `isSeeking` forever and the loading wheel outlived playback.
+            let gate = SeekContinuationGate(cont)
             player.seek(to: time, toleranceBefore: tolerance, toleranceAfter: tolerance) { _ in
-                cont.resume()
+                gate.finish()
+            }
+            DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 3) {
+                gate.finish()
             }
         }
     }

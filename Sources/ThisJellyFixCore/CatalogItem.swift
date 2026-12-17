@@ -24,6 +24,9 @@ public struct CatalogItem: Identifiable, Sendable, Equatable, Hashable {
     public let genreIds: [Int]
     /// TMDB original language ("ja" + Animation = anime).
     public let originalLanguage: String?
+    /// TMDB average vote (0...10), shown as metadata on catalogue-only cards
+    /// and in the hero when the title is not in the library yet.
+    public let voteAverage: Double?
 
     public init(
         id: String,
@@ -37,7 +40,8 @@ public struct CatalogItem: Identifiable, Sendable, Equatable, Hashable {
         imdbId: String?,
         jellyfinId: String? = nil,
         genreIds: [Int] = [],
-        originalLanguage: String? = nil
+        originalLanguage: String? = nil,
+        voteAverage: Double? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -51,6 +55,7 @@ public struct CatalogItem: Identifiable, Sendable, Equatable, Hashable {
         self.jellyfinId = jellyfinId
         self.genreIds = genreIds
         self.originalLanguage = originalLanguage
+        self.voteAverage = voteAverage
     }
 
     public var isInLibrary: Bool { jellyfinId != nil }

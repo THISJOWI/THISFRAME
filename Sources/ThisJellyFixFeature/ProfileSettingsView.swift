@@ -222,11 +222,14 @@ struct ProfileSettingsView: View {
         group("Reproducción") {
             settingsRow(
                 icon: "play.circle",
-                title: "Salto automático",
-                subtitle: "Introducción y resumen"
+                title: "Reproducción",
+                subtitle: "Saltos, introducción y resumen"
             ) {
                 SettingsSectionScreen(title: "Reproducción") {
-                    SkipSettingsSection()
+                    VStack(spacing: 16) {
+                        SkipSettingsSection()
+                        SeekSettingsSection()
+                    }
                 }
             }
 
@@ -298,7 +301,11 @@ struct ProfileSettingsView: View {
                         embedded: true
                     )
                 }
+                .background(MareaTheme.Colors.background)
                 .navigationTitle("Favoritos")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
             } label: {
                 settingsRowLabel(icon: "heart", title: "Favoritos", subtitle: nil)
             }

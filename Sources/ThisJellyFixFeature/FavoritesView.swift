@@ -14,6 +14,7 @@ struct FavoritesView: View {
     @State private var favoriteSeries: [JellyfinMediaItem] = []
     @State private var isLoading = true
     @State private var errorMessage: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let libraryClient: any JellyfinLibraryProviding
 
@@ -48,7 +49,7 @@ struct FavoritesView: View {
                 ScrollView {
                     content
                 }
-                .background(MareaTheme.Colors.surfaceOverlay)
+                .background(MareaTheme.Colors.background)
                 .refreshable { await loadFavorites() }
                 .navigationTitle("Favoritos")
                 #if os(iOS)
@@ -67,81 +68,112 @@ struct FavoritesView: View {
         }
     }
 
+    @ViewBuilder
     private var content: some View {
-                VStack(alignment: .leading, spacing: 24) {
-                    if isLoading {
-                        ProgressView("Cargando favoritos…")
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 80)
-                    } else if let errorMessage {
-                        VStack(spacing: 12) {
-                            Image(systemName: "wifi.exclamationmark")
-                                .font(.system(size: 40))
-                                .foregroundStyle(.secondary)
-                            Text(errorMessage)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-                            Button("Reintentar") { Task { await loadFavorites() } }
-                                .buttonStyle(.bordered)
-                            if !favoriteSeries.isEmpty {
-                                favoritesSection(title: "Series", items: favoriteSeries)
-                            }
-                            if !favoriteMovies.isEmpty {
-                                favoritesSection(title: "Películas", items: favoriteMovies)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 80)
-                    } else if favoriteMovies.isEmpty && favoriteSeries.isEmpty {
-                        VStack(spacing: 12) {
-                            Image(systemName: "heart.slash")
-                                .font(.system(size: 48))
-                                .foregroundStyle(MareaTheme.Colors.accent.opacity(0.6))
-                            Text("Sin favoritos aún")
-                                .font(.headline)
-                                .foregroundStyle(.secondary)
-                            Text("Marca contenido como favorito en Jellyfin")
-                                .font(.subheadline)
-                                .foregroundStyle(.tertiary)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 80)
-                    } else {
-                        if !favoriteSeries.isEmpty {
-                            favoritesSection(title: "Series", items: favoriteSeries)
-                        }
-                        if !favoriteMovies.isEmpty {
-                            favoritesSection(title: "Películas", items: favoriteMovies)
-                        }
+        Group {
+            if isLoading {
+                ProgressView("Cargando favoritos…")
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, embedded ? 36 : 80)
+            } else if let errorMessage {
+                VStack(spacing: 12) {
+                    Image(systemName: "wifi.exclamationmark")
+                        .font(.system(size: 38))
+                        .foregroundStyle(.secondary)
+                    Text(errorMessage)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button("Reintentar") { Task { await loadFavorites() } }
+                        .buttonStyle(.bordered)
+                        .tint(MareaTheme.Colors.accent)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, embedded ? 36 : 80)
+            } else if favoriteMovies.isEmpty && favoriteSeries.isEmpty {
+                VStack(spacing: 12) {
+                    Image(systemName: "heart.slash")
+                        .font(.system(size: 44))
+                        .foregroundStyle(MareaTheme.Colors.accent.opacity(0.6))
+                    Text("Sin favoritos aún")
+                        .font(.headline)
+                        .foregroundStyle(.secondary)
+                    Text("Marca contenido como favorito en Jellyfin")
+                        .font(.subheadline)
+                        .foregroundStyle(.tertiary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, embedded ? 36 : 80)
+            } else {
+                VStack(alignment: .leading, spacing: MareaTheme.Spacing.lg) {
+                    if !favoriteSeries.isEmpty {
+                        favoritesSection(
+                            title: "Series",
+                            icon: "tv",
+                            items: favoriteSeries,
+                            accent: MareaTheme.Colors.accent
+                        )
+                    }
+                    if !favoriteMovies.isEmpty {
+                        favoritesSection(
+                            title: "Películas",
+                            icon: "film",
+                            items: favoriteMovies,
+                            accent: MareaTheme.Colors.crimsonFrame
+                        )
                     }
                 }
-                .padding(.horizontal, embedded ? 0 : 24)
-                .padding(.top, embedded ? 0 : 16)
+            }
+        }
+        .padding(.horizontal, MareaTheme.Spacing.md)
+        .padding(.top, embedded ? 12 : 16)
+        .padding(.bottom, embedded ? 24 : 16)
     }
 
-    private func favoritesSection(title: String, items: [JellyfinMediaItem]) -> some View {
+    private func favoritesSection(
+        title: String,
+        icon: String,
+        items: [JellyfinMediaItem],
+        accent: Color
+    ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title)
-                .font(.title3.bold())
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(accent)
+                Text(title)
+                    .font(.title3.bold())
+                Text("\(items.count)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 2)
+                    .background(MareaTheme.Colors.surface, in: Capsule())
+                Spacer()
+            }
 
             ScrollView(.horizontal, showsIndicators: false) {
-                // Top-align so variable text height below posters doesn't
-                // vertically offset them (default .center alignment).
-                LazyHStack(alignment: .top, spacing: 14) {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                LazyHStack(alignment: .top, spacing: 10) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { _, item in
                         NavigationLink(value: item) {
                             MediaCardView(
                                 item: item,
                                 imageURL: imageURL(for: item),
-                                // The cards come into view as the strip is
-                                // scrolled: they show up already in place.
+                                // Cards appear already in place while scrolling.
                                 revealWithRow: false
                             )
                         }
                         .mareaCardButtonStyle()
+                        .scrollTransition(.interactive, axis: .horizontal) { content, phase in
+                            content
+                                .scaleEffect(reduceMotion || phase.isIdentity ? 1 : 0.955)
+                                .opacity(phase.isIdentity ? 1 : 0.82)
+                        }
                     }
                 }
+                .scrollTargetLayout()
             }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollClipDisabled()
         }
     }
 

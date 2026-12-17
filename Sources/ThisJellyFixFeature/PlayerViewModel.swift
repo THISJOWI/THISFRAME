@@ -118,6 +118,24 @@ final class PlayerViewModel {
     /// true while a next-episode swap is loading — the view covers the loading
     /// gap with an in-player indicator instead of dropping back out.
     var isSwitchingEpisode = false
+    /// What the swap cover says under the title: "Siguiente episodio" for an
+    /// episode change, "Cambiando audio…" for a hot audio swap, and so on.
+    /// nil = the cover falls back to the episode wording.
+    var swapLabel: String?
+    /// True once the current item reached its natural end (reset on swap).
+    /// The view watches it to present the post-playback related shelf.
+    var playbackCompleted = false
+
+    // MARK: - Auto-advance to the next episode (Netflix-style)
+    /// Seconds left before the finished episode auto-advances. nil = off.
+    /// The card is cancelable: a screen tap or any seek cancels it for this
+    /// item (the user is still interacting with the episode that just ended).
+    var autoAdvanceCountdown: Double?
+    /// Length of the auto-advance countdown.
+    static let autoAdvanceDelay: Double = 10
+    /// The countdown was dismissed by the user for the CURRENT item — a
+    /// later tick must not re-arm it.
+    private var autoAdvanceCancelled = false
 
     private var segmentDetector = SegmentDetector()
     private var segmentMarkers: [SegmentMarker] = []
@@ -127,6 +145,11 @@ final class PlayerViewModel {
     /// A segment fetch is in flight: the 0.5 s tick must not stack a second
     /// request (each overlap burned one of the 3 attempts).
     private var segmentsLoadInFlight = false
+    /// Bumped on every item swap. A segment response that outlives the swap
+    /// belongs to the PREVIOUS episode: publishing it would mark the load as
+    /// done with the wrong markers and the new episode would never fetch its
+    /// own intro ("no aparece saltar intro en el siguiente episodio").
+    private var segmentGeneration = 0
     private var skipInProgress = false
 
     // MARK: - Dependencies
@@ -343,10 +366,12 @@ final class PlayerViewModel {
             Task { await self?.togglePlayPause() }
         }
         np.onSkipBackward = { [weak self] in
-            Task { await self?.seekRelative(-15) }
+            let step = Double(SeekSettings.current().backwardSeconds)
+            Task { await self?.seekRelative(-step) }
         }
         np.onSkipForward = { [weak self] in
-            Task { await self?.seekRelative(15) }
+            let step = Double(SeekSettings.current().forwardSeconds)
+            Task { await self?.seekRelative(step) }
         }
         np.onSeek = { [weak self] position in
             Task { await self?.seek(to: position) }
@@ -415,6 +440,7 @@ final class PlayerViewModel {
     private func finishCurrentItem() {
         guard !completionReported, !engineStopped else { return }
         completionReported = true
+        playbackCompleted = true
 
         // The end event is authoritative. AVPlayer can expose a position a
         // few frames short of the media duration; the server decides "played"
@@ -430,6 +456,10 @@ final class PlayerViewModel {
         if reportStopped() {
             stopReported = true
         }
+
+        // Netflix-style: when a successor is wired, start the short
+        // cancelable countdown to the next episode.
+        startAutoAdvance()
 
         onPlaybackCompleted?()
     }
@@ -629,13 +659,24 @@ final class PlayerViewModel {
         userId: String?,
         playSessionId: String?,
         mediaStreams: [MediaStream],
-        audioServerIndex: Int? = nil
+        audioServerIndex: Int? = nil,
+        swapLabel: String? = nil
     ) async {
+        self.swapLabel = swapLabel
         isSwitchingEpisode = true
-        defer { isSwitchingEpisode = false }
+        defer {
+            isSwitchingEpisode = false
+            self.swapLabel = nil
+        }
 
         endCurrentItemSession()
         resetItemState()
+        // Restart the 0.5 s timer for the NEW item: the old one can be wedged
+        // mid-tick (a slow segment/track fetch holds `tickInFlight`) or, after
+        // a teardown/restore, simply missing — `startUpdating()` alone would
+        // early-return on a stale timer and the new episode would never
+        // refresh time/duration (seek bar frozen = "no deja adelantar").
+        stopUpdating()
 
         if let itemId, let serverURL, let token, let userId {
             configureReporting(
@@ -665,7 +706,10 @@ final class PlayerViewModel {
         // is already running, the heart fills in when the fetch lands).
         Task { await loadFavoriteState() }
         if let startPosition, startPosition > 0 {
-            await seek(to: startPosition)
+            // A resume point that outlived the item (or a stale view value)
+            // must never drop the fresh episode on its last second.
+            let target = duration > 1 ? min(startPosition, duration - 1) : startPosition
+            await seek(to: target)
         }
     }
 
@@ -712,7 +756,8 @@ final class PlayerViewModel {
             audioServerIndex: servedAudioServerIndex,
             position: position,
             wasPlaying: wasPlaying,
-            rate: rate
+            rate: rate,
+            label: "Ajustando calidad…"
         )
         if wasExternallyActive {
             #if !os(visionOS)
@@ -731,7 +776,8 @@ final class PlayerViewModel {
         audioServerIndex: Int?,
         position: Double,
         wasPlaying: Bool,
-        rate: Float
+        rate: Float,
+        label: String? = nil
     ) async {
         guard let userId, let serverURL, let token, let itemId else { return }
         await switchToEpisode(
@@ -743,7 +789,8 @@ final class PlayerViewModel {
             userId: userId,
             playSessionId: playSessionId,
             mediaStreams: mediaStreams,
-            audioServerIndex: audioServerIndex
+            audioServerIndex: audioServerIndex,
+            swapLabel: label
         )
         if rate != 1.0 { await setPlaybackRate(rate) }
         if !wasPlaying {
@@ -771,7 +818,10 @@ final class PlayerViewModel {
     }
 
     /// Forget everything that belongs to the previous item.
-    private func resetItemState() {
+    /// Internal (not private) so tests can drive the per-item reset — and
+    /// with it the segment-generation and auto-advance rules — without a
+    /// full engine swap.
+    func resetItemState() {
         // Invalidate any in-flight subtitle fetch for the old item before
         // dropping its lists — a slow response must not populate the new one.
         subtitleGeneration += 1
@@ -812,6 +862,15 @@ final class PlayerViewModel {
 
         errorMessage = nil
         isSeeking = false
+        isBuffering = false
+        // A seek coalesced for the PREVIOUS item must not land on the new one
+        // (it would jump the fresh episode to the old target).
+        pendingSeekTarget = nil
+        // An in-flight tick from the previous item can hold `tickInFlight`
+        // while awaiting the network: releasing it lets the new item's timer
+        // update time/duration immediately (a wedged tick froze the seek bar
+        // after an episode swap).
+        tickInFlight = false
         currentTime = 0
         duration = 0
         playbackRate = 1.0
@@ -823,9 +882,18 @@ final class PlayerViewModel {
         segmentsLoaded = false
         segmentsLoadAttempts = 0
         segmentsLoadInFlight = false
+        // New item, new segment identity: any in-flight response for the old
+        // item is now stale and must be dropped instead of published.
+        segmentGeneration += 1
         skipInProgress = false
         activeSegment = nil
         segmentCountdown = nil
+
+        // Auto-advance belongs to the ended item only; the new episode starts
+        // with a clean slate (free to arm its own countdown at its own end).
+        autoAdvanceCountdown = nil
+        autoAdvanceCancelled = false
+        nextAdvanceRequested = false
 
         tracksLoaded = false
         trackLoadAttempts = 0
@@ -837,6 +905,7 @@ final class PlayerViewModel {
         engineStopped = false
         stopReported = false
         completionReported = false
+        playbackCompleted = false
         pendingResumePosition = nil
         lastSeekAt = nil
     }
@@ -844,13 +913,20 @@ final class PlayerViewModel {
     func seek(to seconds: Double) async {
         // Zombie guard — a dismissed player must not keep positioning.
         guard !engineStopped else { return }
-        // Coalesce overlapping triggers (scrub release + auto-skip, double tap
-        // ±15s, swipe while scrubbing).
+        // Any scrub while the countdown runs means the user is still on this
+        // episode: cancel the auto-advance (a forward seek included).
+        cancelAutoAdvance()
+        // Coalesce overlapping triggers (scrub release + auto-skip, double tap,
+        // swipe while scrubbing).
         if isSeeking {
             pendingSeekTarget = seconds
             return
         }
         isSeeking = true
+        defer {
+            pendingSeekTarget = nil
+            isSeeking = false
+        }
         var target = seconds
         while true {
             pendingSeekTarget = nil
@@ -858,7 +934,6 @@ final class PlayerViewModel {
             guard let next = pendingSeekTarget else { break }
             target = next
         }
-        isSeeking = false
     }
 
     /// One seek pass: AVPlayer seeks are precise (zero tolerance) and the
@@ -878,6 +953,12 @@ final class PlayerViewModel {
         }
         lastSeekAt = Date()
         currentTime = actual
+        // Playback is already moving again: a buffering flag raised while the
+        // seek was in flight must not leave the wheel spinning over video.
+        if engine.isPlaying {
+            isBuffering = false
+            isPlaying = true
+        }
         // The timer skips subtitle updates while isSeeking — without this the
         // overlay kept the PRE-seek cue until the next 0.5s tick (subs lagging
         // after skipping the opening).
@@ -953,7 +1034,8 @@ final class PlayerViewModel {
             audioServerIndex: serverIndex,
             position: position,
             wasPlaying: wasPlaying,
-            rate: rate
+            rate: rate,
+            label: "Cambiando audio…"
         )
         if let row = availableAudioTracks.first(where: { $0.serverIndex == serverIndex }) {
             selectedAudioTrackIndex = row.id
@@ -984,7 +1066,8 @@ final class PlayerViewModel {
             audioServerIndex: servedAudioServerIndex,
             position: position,
             wasPlaying: wasPlaying,
-            rate: rate
+            rate: rate,
+            label: "Aplicando subtítulos…"
         )
         burnedInSubtitleServerIndex = idx
         // Sin overlay encima de píxeles quemados (single renderer) y sin
@@ -1015,7 +1098,8 @@ final class PlayerViewModel {
             audioServerIndex: servedAudioServerIndex,
             position: position,
             wasPlaying: wasPlaying,
-            rate: rate
+            rate: rate,
+            label: "Ajustando subtítulos…"
         )
         burnedInSubtitleServerIndex = nil
         return true
@@ -1174,6 +1258,11 @@ final class PlayerViewModel {
                     self.currentTime = self.engine.currentTime
                     self.duration = self.engine.duration
                     self.isPlaying = self.engine.isPlaying
+                    if self.isPlaying { self.isBuffering = false }
+                    // Ground truth reconciliation: if the engine is actually
+                    // playing, any stale buffering flag from a KVO/watchdog
+                    // blip during a seek/skip is obsolete.
+                    if self.isPlaying { self.isBuffering = false }
                     self.updateSubtitleText()
                     // Continuous legible-enforcement: AVPlayer can
                     // re-preselect a native subtitle after our select (the
@@ -1254,6 +1343,9 @@ final class PlayerViewModel {
                 await self.loadSegmentsIfNeeded()
                 self.evaluateSkipState(delta: 0.5)
 
+                // Auto-advance countdown after the real end (cancelable).
+                self.tickAutoAdvance(delta: 0.5)
+
                 // Handoff takeover poll — every 10th tick (≈5 s) while this
                 // session still owns playback.
                 if self.timerTickCount % 10 == 0, !self.stopReported, !self.engineStopped {
@@ -1276,12 +1368,18 @@ final class PlayerViewModel {
 
     /// Fetches skip markers once per playback session. Network/plugin failures
     /// degrade silently after a couple of attempts — the player works normally.
-    private func loadSegmentsIfNeeded() async {
+    /// Internal (not private) so tests can drive it without the 0.5 s timer.
+    func loadSegmentsIfNeeded() async {
         guard !segmentsLoaded, !segmentsLoadInFlight else { return }
         guard reportingConfigured, let serverURL, let token, let userId, let itemId else { return }
         segmentsLoadInFlight = true
-        defer { segmentsLoadInFlight = false }
+        let gen = segmentGeneration
         segmentsLoadAttempts += 1
+        defer {
+            // A response that outlived an episode swap must not clear the NEW
+            // item's in-flight latch (resetItemState already owns it).
+            if gen == segmentGeneration { segmentsLoadInFlight = false }
+        }
         do {
             let markers = try await segmentClient.fetchSegments(
                 serverURL: serverURL,
@@ -1289,9 +1387,19 @@ final class PlayerViewModel {
                 userId: userId,
                 itemId: itemId
             )
+            // Episode changed (or player closed) while the request was in
+            // flight: the markers belong to the old item — drop them.
+            guard gen == segmentGeneration, !engineStopped else {
+                TJFLog("segments: stale response dropped (item changed)")
+                return
+            }
             segmentMarkers = markers
             segmentsLoaded = true
         } catch {
+            guard gen == segmentGeneration, !engineStopped else {
+                TJFLog("segments: stale error dropped (item changed)")
+                return
+            }
             TJFLog("segments fetch error attempt=\(segmentsLoadAttempts): \(error)")
             if segmentsLoadAttempts >= 3 {
                 segmentsLoaded = true // give up quietly
@@ -1299,7 +1407,9 @@ final class PlayerViewModel {
         }
     }
 
-    private func evaluateSkipState(delta: Double) {
+    /// Internal so tests can drive the skip/auto-advance state machine
+    /// without the 0.5 s timer.
+    func evaluateSkipState(delta: Double) {
         guard !skipInProgress else { return }
         // Freeze countdown while paused or seeking — only advance during playback.
         let effectiveDelta = (isPlaying && !isSeeking) ? delta : 0
@@ -1317,9 +1427,13 @@ final class PlayerViewModel {
         case .show(let marker, let countdown):
             activeSegment = marker
             segmentCountdown = countdown
+            armAutoAdvanceIfCredits(marker)
         case .triggerSkip(let marker):
             activeSegment = marker
             segmentCountdown = nil
+            // Netflix-style: the ending is where "next episode" belongs, so
+            // the countdown starts with the credits instead of the last frame.
+            armAutoAdvanceIfCredits(marker)
             // The ending never auto-skips: the only action there is moving on
             // to the next episode (offered by the overlay).
             guard marker.type != .credits else { return }
@@ -1341,13 +1455,19 @@ final class PlayerViewModel {
 
     /// Ending segment: offer/trigger next episode playback.
     func playNextEpisode() {
-        guard activeSegment?.type == .credits else { return }
-        onPlayNextEpisode?()
+        // Credits normally gate this, but at the exact duration the credits
+        // marker stops containing the playhead and a tick can clear
+        // `activeSegment` just before the tap lands — a completed item with a
+        // successor must still advance (the "button at the end does nothing"
+        // race).
+        guard activeSegment?.type == .credits || playbackCompleted else { return }
+        requestNextEpisode()
     }
 
     /// Transport ⏮ — jump to the previous episode when one is wired.
     func playPreviousEpisode() {
         guard hasPreviousEpisode else { return }
+        cancelAutoAdvance()
         onPlayPreviousEpisode?()
     }
 
@@ -1356,7 +1476,71 @@ final class PlayerViewModel {
     /// so no credits-segment guard.
     func playNextNow() {
         guard hasNextEpisode else { return }
+        requestNextEpisode()
+    }
+
+    // MARK: - Auto-advance (Netflix-style)
+
+    /// A request to move to the next episode is already on its way. Both the
+    /// credits button and the auto-advance countdown can fire in the same
+    /// moment; a second swap would run against the already-reset player.
+    private var nextAdvanceRequested = false
+
+    /// Arm the cancelable countdown to the next episode. Only after the REAL
+    /// end and only when a successor is wired; a user cancel is remembered so
+    /// no tick re-arms it for this item.
+    private func startAutoAdvance() {
+        guard hasNextEpisode, onPlayNextEpisode != nil,
+              !autoAdvanceCancelled, autoAdvanceCountdown == nil else { return }
+        autoAdvanceCountdown = Self.autoAdvanceDelay
+        TJFLog("auto-advance armed countdown=\(Self.autoAdvanceDelay)s item=\(itemId ?? "nil")")
+    }
+
+    /// Credits are the Netflix-style cue to move on: arm the countdown as
+    /// soon as they start (not only at the last frame), while playback is
+    /// still running. Repeated ticks must not restart it.
+    private func armAutoAdvanceIfCredits(_ marker: SegmentMarker) {
+        guard marker.type == .credits, isPlaying, !isSeeking else { return }
+        startAutoAdvance()
+    }
+
+    /// Driven by the 0.5 s playback tick. Unlike the segment countdown this
+    /// one does NOT freeze when paused: at a natural end the engine is
+    /// stopped (`isPlaying == false`) and the countdown still has to run.
+    func tickAutoAdvance(delta: Double) {
+        guard let remaining = autoAdvanceCountdown else { return }
+        // The player went away (dismissal/teardown) — nothing to advance.
+        guard playbackCompleted, !engineStopped else {
+            autoAdvanceCountdown = nil
+            return
+        }
+        let next = remaining - delta
+        guard next > 0 else {
+            autoAdvanceCountdown = nil
+            TJFLog("auto-advance fired item=\(itemId ?? "nil")")
+            requestNextEpisode()
+            return
+        }
+        autoAdvanceCountdown = next
+    }
+
+    /// Single entry point for every "go to the next episode" action. The
+    /// first request wins; the credits button, the transport control and the
+    /// countdown can no longer stack two swaps on top of each other.
+    private func requestNextEpisode() {
+        guard !nextAdvanceRequested, !isSwitchingEpisode else { return }
+        nextAdvanceRequested = true
+        cancelAutoAdvance()
         onPlayNextEpisode?()
+    }
+
+    /// A screen tap / seek / transport action while the countdown runs:
+    /// stay on the ended episode (Netflix behaviour) and never re-arm.
+    func cancelAutoAdvance() {
+        guard autoAdvanceCountdown != nil else { return }
+        TJFLog("auto-advance cancelled by user item=\(itemId ?? "nil")")
+        autoAdvanceCountdown = nil
+        autoAdvanceCancelled = true
     }
 
     /// Segment start positions as 0...1 fractions of the duration — the seek
@@ -2292,6 +2476,7 @@ final class PlayerViewModel {
         stopReported = true
         engine.stop()
         stopUpdating()
+        autoAdvanceCountdown = nil
     }
 
     // MARK: - Handoff takeover
@@ -2366,6 +2551,8 @@ final class PlayerViewModel {
         airplayMessage = nil
         #endif
         stopUpdating()
+        // Nothing left on screen to advance from.
+        autoAdvanceCountdown = nil
         engineStopped = true
         // Playback is over (not a PiP handoff — that never reaches stopSync):
         // clear the lock screen, stop answering remote commands and hand
