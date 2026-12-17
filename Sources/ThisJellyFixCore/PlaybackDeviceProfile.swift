@@ -136,7 +136,7 @@ public struct PlaybackDeviceProfile: Codable, Sendable, Equatable {
     /// text subs external (client renders), mov_text embedded (AVPlayer
     /// media selection), bitmap subs burned in by the server (Encode).
     public static let avPlayer = PlaybackDeviceProfile(
-        name: "thisjellyfix-avplayer",
+        name: "thisframe-avplayer",
         maxStaticBitrate: 140_000_000,
         maxStreamingBitrate: 140_000_000,
         // Conservative on purpose: only declare what AVPlayer decodes on
@@ -187,7 +187,7 @@ public struct PlaybackDeviceProfile: Codable, Sendable, Equatable {
     /// HLS-only profile: no direct play allowed, single h264+aac HLS
     /// transcoding profile → server always returns a TranscodingUrl.
     public static let pipHLS = PlaybackDeviceProfile(
-        name: "thisjellyfix-pip-hls",
+        name: "thisframe-pip-hls",
         maxStaticBitrate: 140_000_000,
         maxStreamingBitrate: 140_000_000,
         directPlayProfiles: [],

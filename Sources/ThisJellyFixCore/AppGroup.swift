@@ -7,7 +7,7 @@ import Foundation
 /// previously spelled out in more than one Core type.
 public enum AppGroup {
     /// App Group identifier, exactly as declared in the entitlements.
-    public static let identifier = "group.com.thisjellyfix"
+    public static let identifier = "group.com.thisframe"
 
     /// `UserDefaults` suite backed by the App Group, falling back to the
     /// standard domain when the entitlement is missing (unsigned builds,

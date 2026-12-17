@@ -1,6 +1,6 @@
 name: thisjellyfix
 options:
-  bundleIdPrefix: com.thisjellyfix
+  bundleIdPrefix: com.thisframe
   deploymentTarget:
     iOS: "17.0"
     macOS: "14.0"
@@ -9,7 +9,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.10"
-    PRODUCT_NAME: thisjellyfix
+    PRODUCT_NAME: thisframe
     GENERATE_INFOPLIST_FILE: YES
     DEVELOPMENT_TEAM: LSKYSF7629
     # Shared by app and extension: the Top Shelf extension must carry the
@@ -79,7 +79,7 @@ targets:
         PRODUCT_NAME: THISFRAME
         INFOPLIST_KEY_CFBundleDisplayName: THISFRAME
         INFOPLIST_KEY_CFBundleName: THISFRAME
-        PRODUCT_BUNDLE_IDENTIFIER: com.thisjellyfix.ios
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisframe.ios
         INFOPLIST_FILE: Apps/iOS/Info.plist
         CODE_SIGN_ENTITLEMENTS: Apps/iOS/App.entitlements
 
@@ -136,7 +136,7 @@ targets:
         embed: true
       - target: Discovery-macOS
         embed: true
-    settings: { base: { PRODUCT_NAME: THISFRAME, INFOPLIST_KEY_CFBundleDisplayName: THISFRAME, INFOPLIST_KEY_CFBundleName: THISFRAME, PRODUCT_BUNDLE_IDENTIFIER: com.thisjellyfix.macos, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-macOS, GENERATE_INFOPLIST_FILE: NO, INFOPLIST_FILE: Apps/macOS/Info.plist, CODE_SIGN_ENTITLEMENTS: Apps/macOS/App.entitlements } }
+    settings: { base: { PRODUCT_NAME: THISFRAME, INFOPLIST_KEY_CFBundleDisplayName: THISFRAME, INFOPLIST_KEY_CFBundleName: THISFRAME, PRODUCT_BUNDLE_IDENTIFIER: com.thisframe.macos, ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon-macOS, GENERATE_INFOPLIST_FILE: NO, INFOPLIST_FILE: Apps/macOS/Info.plist, CODE_SIGN_ENTITLEMENTS: Apps/macOS/App.entitlements } }
 
   Core-tvOS:
     type: framework
@@ -196,7 +196,7 @@ targets:
         embed: true
       - target: TopShelf-tvOS
         embed: true
-    settings: { base: { PRODUCT_NAME: THISFRAME, INFOPLIST_KEY_CFBundleDisplayName: THISFRAME, INFOPLIST_KEY_CFBundleName: THISFRAME, PRODUCT_BUNDLE_IDENTIFIER: com.thisjellyfix.tvos, CODE_SIGN_ENTITLEMENTS: Apps/tvOS/App.entitlements, ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image" } }
+    settings: { base: { PRODUCT_NAME: THISFRAME, INFOPLIST_KEY_CFBundleDisplayName: THISFRAME, INFOPLIST_KEY_CFBundleName: THISFRAME, PRODUCT_BUNDLE_IDENTIFIER: com.thisframe.tvos, CODE_SIGN_ENTITLEMENTS: Apps/tvOS/App.entitlements, ASSETCATALOG_COMPILER_APPICON_NAME: "App Icon & Top Shelf Image" } }
 
   # TV Top Shelf: the carousel of series behind the app on the Apple TV home.
   TopShelf-tvOS:
@@ -211,7 +211,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: TopShelf
-        PRODUCT_BUNDLE_IDENTIFIER: com.thisjellyfix.tvos.topshelf
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisframe.tvos.topshelf
         INFOPLIST_FILE: Apps/tvOS/TopShelf/TopShelf-Info.plist
         CODE_SIGN_ENTITLEMENTS: Apps/tvOS/TopShelf/TopShelf.entitlements
 
@@ -268,4 +268,4 @@ targets:
         embed: true
       - target: Discovery-visionOS
         embed: true
-    settings: { base: { PRODUCT_NAME: THISFRAME, INFOPLIST_KEY_CFBundleDisplayName: THISFRAME, INFOPLIST_KEY_CFBundleName: THISFRAME, PRODUCT_BUNDLE_IDENTIFIER: com.thisjellyfix.visionos, CODE_SIGN_ENTITLEMENTS: Apps/visionOS/App.entitlements } }
+    settings: { base: { PRODUCT_NAME: THISFRAME, INFOPLIST_KEY_CFBundleDisplayName: THISFRAME, INFOPLIST_KEY_CFBundleName: THISFRAME, PRODUCT_BUNDLE_IDENTIFIER: com.thisframe.visionos, CODE_SIGN_ENTITLEMENTS: Apps/visionOS/App.entitlements } }

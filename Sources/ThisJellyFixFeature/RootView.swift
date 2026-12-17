@@ -8,9 +8,9 @@ import AppKit
 
 public extension Notification.Name {
     /// macOS ⌘,: open the account/settings destination of the main window.
-    static let tjfOpenSettings = Notification.Name("com.thisjellyfix.openSettings")
+    static let tjfOpenSettings = Notification.Name("com.thisframe.openSettings")
     /// Account settings: go back to the server picker.
-    static let tjfSwitchServer = Notification.Name("com.thisjellyfix.switchServer")
+    static let tjfSwitchServer = Notification.Name("com.thisframe.switchServer")
 }
 #if canImport(CoreSpotlight)
 import CoreSpotlight

@@ -86,9 +86,9 @@ final class InfoPlistNetworkPermissionTests: XCTestCase {
     /// an undeclared NSUserActivityType is dropped by the system on arrival.
     func testBothPlistsDeclareAllHandoffActivityTypes() throws {
         let expected: Set<String> = [
-            "com.thisjellyfix.activity.browsing",
-            "com.thisjellyfix.activity.detail",
-            "com.thisjellyfix.activity.playing",
+            "com.thisframe.activity.browsing",
+            "com.thisframe.activity.detail",
+            "com.thisframe.activity.playing",
         ]
         for path in ["Apps/iOS/Info.plist", "Apps/macOS/Info.plist"] {
             let info = try plist(path)

@@ -54,7 +54,7 @@ public struct JellyfinPlaybackClient: JellyfinPlaybackProviding {
         request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(
-            "MediaBrowser Client=\"thisjellyfix\", Device=\"\(deviceOS)\", DeviceId=\"\(DeviceIdentifier().current())\", Version=\"0.1\", Token=\"\(token)\"",
+            "MediaBrowser Client=\"thisframe\", Device=\"\(deviceOS)\", DeviceId=\"\(DeviceIdentifier().current())\", Version=\"0.1\", Token=\"\(token)\"",
             forHTTPHeaderField: "Authorization"
         )
 
@@ -215,7 +215,7 @@ public struct JellyfinSessionClient: JellyfinSessionProviding {
         request.httpMethod = "GET"
         request.timeoutInterval = 10
         request.setValue(
-            "MediaBrowser Client=\"thisjellyfix\", Device=\"\(deviceOS)\", DeviceId=\"\(DeviceIdentifier().current())\", Version=\"0.1\", Token=\"\(token)\"",
+            "MediaBrowser Client=\"thisframe\", Device=\"\(deviceOS)\", DeviceId=\"\(DeviceIdentifier().current())\", Version=\"0.1\", Token=\"\(token)\"",
             forHTTPHeaderField: "Authorization"
         )
 
@@ -298,7 +298,7 @@ public struct JellyfinPlaybackReporter: Sendable, JellyfinPlaybackReporting {
     }
 
     private func authHeader(token: String) -> String {
-        "MediaBrowser Client=\"thisjellyfix\", Device=\"\(deviceOS)\", DeviceId=\"\(DeviceIdentifier().current())\", Version=\"0.1\", Token=\"\(token)\""
+        "MediaBrowser Client=\"thisframe\", Device=\"\(deviceOS)\", DeviceId=\"\(DeviceIdentifier().current())\", Version=\"0.1\", Token=\"\(token)\""
     }
 
     private var deviceOS: String {

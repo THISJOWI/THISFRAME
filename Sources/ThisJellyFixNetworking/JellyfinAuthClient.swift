@@ -101,7 +101,7 @@ public struct JellyfinSessionRevoker: JellyfinSessionRevoking {
     }
 
     private static func authorizationHeader(deviceId: String, token: String) -> String {
-        "MediaBrowser Client=\"thisjellyfix\", Device=\"\(deviceOS)\", DeviceId=\"\(deviceId)\", Version=\"0.1\", Token=\"\(token)\""
+        "MediaBrowser Client=\"thisframe\", Device=\"\(deviceOS)\", DeviceId=\"\(deviceId)\", Version=\"0.1\", Token=\"\(token)\""
     }
 
     private static var deviceOS: String {
@@ -223,11 +223,11 @@ public struct JellyfinAuthClient: JellyfinAuthenticating {
     // MARK: - Private
 
     private func authorizationHeader(deviceId: String) -> String {
-        "MediaBrowser Client=\"thisjellyfix\", Device=\"\(deviceOS)\", DeviceId=\"\(deviceId)\", Version=\"0.1\""
+        "MediaBrowser Client=\"thisframe\", Device=\"\(deviceOS)\", DeviceId=\"\(deviceId)\", Version=\"0.1\""
     }
 
     private func authorizationHeader(deviceId: String, token: String) -> String {
-        "MediaBrowser Client=\"thisjellyfix\", Device=\"\(deviceOS)\", DeviceId=\"\(deviceId)\", Version=\"0.1\", Token=\"\(token)\""
+        "MediaBrowser Client=\"thisframe\", Device=\"\(deviceOS)\", DeviceId=\"\(deviceId)\", Version=\"0.1\", Token=\"\(token)\""
     }
 
     private var deviceOS: String {

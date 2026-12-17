@@ -91,7 +91,7 @@ final class JellyfinAuthClientTests: XCTestCase {
         XCTAssertEqual(request?.httpMethod, "POST")
         XCTAssertEqual(request?.value(forHTTPHeaderField: "Content-Type"), "application/json")
         let authHeader = request?.value(forHTTPHeaderField: "Authorization") ?? ""
-        XCTAssertTrue(authHeader.contains("thisjellyfix"))
+        XCTAssertTrue(authHeader.contains("thisframe"))
         XCTAssertTrue(authHeader.contains("dev-123"))
     }
     func testValidateTokenReturnsUser() async throws {

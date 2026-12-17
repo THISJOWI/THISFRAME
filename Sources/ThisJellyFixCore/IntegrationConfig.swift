@@ -8,15 +8,15 @@ import Foundation
 /// playback preferences.
 public struct IntegrationConfig: Sendable {
     public enum DefaultsKey {
-        public static let radarrURL = "com.thisjellyfix.integration.radarrURL"
-        public static let sonarrURL = "com.thisjellyfix.integration.sonarrURL"
-        public static let downloadHistory = "com.thisjellyfix.integration.downloadHistory"
+        public static let radarrURL = "com.thisframe.integration.radarrURL"
+        public static let sonarrURL = "com.thisframe.integration.sonarrURL"
+        public static let downloadHistory = "com.thisframe.integration.downloadHistory"
     }
 
     public enum KeychainKey {
-        public static let tmdbApiKey = "com.thisjellyfix.integration.tmdbApiKey"
-        public static let radarrApiKey = "com.thisjellyfix.integration.radarrApiKey"
-        public static let sonarrApiKey = "com.thisjellyfix.integration.sonarrApiKey"
+        public static let tmdbApiKey = "com.thisframe.integration.tmdbApiKey"
+        public static let radarrApiKey = "com.thisframe.integration.radarrApiKey"
+        public static let sonarrApiKey = "com.thisframe.integration.sonarrApiKey"
     }
 
     /// Suite identifier for the shared App Group. Kept as an alias of
@@ -34,7 +34,7 @@ public struct IntegrationConfig: Sendable {
     ///   stores that can diverge.
     public init(
         defaults: UserDefaults = AppGroup.sharedDefaults,
-        keychain: any KeychainStoring = KeychainStore(service: "com.thisjellyfix.integration"),
+        keychain: any KeychainStoring = KeychainStore(service: "com.thisframe.integration"),
         legacyDefaults: UserDefaults = .standard
     ) {
         self.defaults = defaults

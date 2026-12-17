@@ -100,7 +100,7 @@ public final class AVPlaybackEngine: PlaybackEngine, @unchecked Sendable {
     // .readyToPlay` and just freezes: no error, no spinner, no retry. The
     // watchdog samples the playhead while rate > 0 and turns a frozen item
     // into first a buffering signal and then an actionable failure.
-    private let watchdogQueue = DispatchQueue(label: "com.thisjellyfix.playback.watchdog")
+    private let watchdogQueue = DispatchQueue(label: "com.thisframe.playback.watchdog")
     /// Touched only on `watchdogQueue` (and cancelled from `deinit`).
     private var watchdog: DispatchSourceTimer?
     /// Playhead at the previous tick; -1 = no baseline yet.

@@ -8,7 +8,7 @@ final class KeychainStoreTests: XCTestCase {
     override func setUp() {
         super.setUp()
         // Use unique service per test to avoid collisions
-        store = KeychainStore(service: "com.thisjellyfix.tests.\(UUID().uuidString)")
+        store = KeychainStore(service: "com.thisframe.tests.\(UUID().uuidString)")
     }
 
     override func tearDown() {

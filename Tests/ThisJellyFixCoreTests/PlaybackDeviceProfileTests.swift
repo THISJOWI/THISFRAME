@@ -6,7 +6,7 @@ final class PlaybackDeviceProfileTests: XCTestCase {
         let data = try JSONEncoder().encode(PlaybackDeviceProfile.pipHLS)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
 
-        XCTAssertEqual(json["Name"] as? String, "thisjellyfix-pip-hls")
+        XCTAssertEqual(json["Name"] as? String, "thisframe-pip-hls")
 
         // No direct play → server is forced to transcode and answer with
         // a TranscodingUrl (master.m3u8) that AVPlayer can consume.
@@ -26,7 +26,7 @@ final class PlaybackDeviceProfileTests: XCTestCase {
         let data = try JSONEncoder().encode(PlaybackDeviceProfile.avPlayer)
         let json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
 
-        XCTAssertEqual(json["Name"] as? String, "thisjellyfix-avplayer")
+        XCTAssertEqual(json["Name"] as? String, "thisframe-avplayer")
 
         let direct = try XCTUnwrap(json["DirectPlayProfiles"] as? [[String: Any]])
         let containers = direct.map { $0["Container"] as? String ?? "" }.joined(separator: ",")

@@ -16,7 +16,7 @@ final class JellyfinServerProbeTests: XCTestCase {
 
         XCTAssertEqual(info, JellyfinPublicInfo(serverName: "My Jellyfin", version: "10.10.0", id: "server-id"))
         XCTAssertEqual(session.capturedRequest?.url?.path, "/System/Info/Public")
-        XCTAssertEqual(session.capturedRequest?.value(forHTTPHeaderField: "Authorization"), "thisjellyfix/0.1")
+        XCTAssertEqual(session.capturedRequest?.value(forHTTPHeaderField: "Authorization"), "thisframe/0.1")
     }
 
     func testNonSuccessStatusIsNotAJellyfinServer() async {

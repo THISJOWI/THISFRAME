@@ -40,9 +40,9 @@
 	     Without this key the system silently drops incoming Handoff requests. -->
 	<key>NSUserActivityTypes</key>
 	<array>
-		<string>com.thisjellyfix.activity.browsing</string>
-		<string>com.thisjellyfix.activity.detail</string>
-		<string>com.thisjellyfix.activity.playing</string>
+		<string>com.thisframe.activity.browsing</string>
+		<string>com.thisframe.activity.detail</string>
+		<string>com.thisframe.activity.playing</string>
 	</array>
 
 	<!-- Single scene: the app publishes NSUserActivity with a

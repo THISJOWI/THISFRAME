@@ -34,7 +34,7 @@ public enum TJFLogRouting {
 
 /// Debug logger: writes to stdout (Xcode console, including physical devices),
 /// to the unified log (Console.app / `log stream`, subsystem
-/// `com.thisjellyfix`, category from `TJFLogRouting`) and to a capped file in
+/// `com.thisframe`, category from `TJFLogRouting`) and to a capped file in
 /// `NSTemporaryDirectory()/tjf_playback.log`.
 ///
 /// Every line passes through `redactSecrets(_:)` first: Jellyfin stream URLs
@@ -46,7 +46,7 @@ public func TJFLog(_ message: String) {
     print(line)
     TJFLogFile.append(line)
     let category = TJFLogRouting.category(for: message)
-    Logger(subsystem: "com.thisjellyfix", category: category.rawValue)
+    Logger(subsystem: "com.thisframe", category: category.rawValue)
         .info("\(redacted, privacy: .public)")
 }
 

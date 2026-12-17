@@ -8,12 +8,12 @@ import Foundation
 /// `IntegrationConfig` already uses for TMDB/Radarr/Sonarr.
 public struct SubtitleProviderStore: Sendable {
     public enum DefaultsKey {
-        public static let providers = "com.thisjellyfix.subtitleproviders.list"
+        public static let providers = "com.thisframe.subtitleproviders.list"
     }
 
     /// Keychain account for a provider's API key.
     public static func keychainKey(for id: SubtitleProviderID) -> String {
-        "com.thisjellyfix.subtitleproviders.apiKey.\(id.rawValue)"
+        "com.thisframe.subtitleproviders.apiKey.\(id.rawValue)"
     }
 
     /// Matches the entitlements and `IntegrationConfig.appGroupSuite`.
@@ -24,7 +24,7 @@ public struct SubtitleProviderStore: Sendable {
 
     public init(
         defaults: UserDefaults = AppGroup.sharedDefaults,
-        keychain: any KeychainStoring = KeychainStore(service: "com.thisjellyfix.subtitleproviders")
+        keychain: any KeychainStoring = KeychainStore(service: "com.thisframe.subtitleproviders")
     ) {
         self.defaults = defaults
         self.keychain = keychain

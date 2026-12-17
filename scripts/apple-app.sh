@@ -21,10 +21,10 @@ EOF
 
 [[ "$ACTION" == build || "$ACTION" == run || "$ACTION" == hub ]] || { usage >&2; exit 2; }
 case "$PLATFORM" in
-  ios) SCHEME="thisjellyfix-iOS"; XCODE_PLATFORM="iOS"; BUNDLE_ID="com.thisjellyfix.ios" ;;
-  macos) SCHEME="thisjellyfix-macOS"; XCODE_PLATFORM="macOS"; BUNDLE_ID="com.thisjellyfix.macos" ;;
-  tvos) SCHEME="thisjellyfix-tvOS"; XCODE_PLATFORM="tvOS"; BUNDLE_ID="com.thisjellyfix.tvos" ;;
-  visionos) SCHEME="thisjellyfix-visionOS"; XCODE_PLATFORM="visionOS"; BUNDLE_ID="com.thisjellyfix.visionos" ;;
+  ios) SCHEME="thisjellyfix-iOS"; XCODE_PLATFORM="iOS"; BUNDLE_ID="com.thisframe.ios" ;;
+  macos) SCHEME="thisjellyfix-macOS"; XCODE_PLATFORM="macOS"; BUNDLE_ID="com.thisframe.macos" ;;
+  tvos) SCHEME="thisjellyfix-tvOS"; XCODE_PLATFORM="tvOS"; BUNDLE_ID="com.thisframe.tvos" ;;
+  visionos) SCHEME="thisjellyfix-visionOS"; XCODE_PLATFORM="visionOS"; BUNDLE_ID="com.thisframe.visionos" ;;
   *) usage >&2; exit 2 ;;
 esac
 

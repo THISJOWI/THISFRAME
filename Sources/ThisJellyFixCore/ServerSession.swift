@@ -34,14 +34,14 @@ public struct ServerSession: Codable, Equatable, Sendable {
 /// Keychain-backed storage for per-server sessions.
 ///
 /// Layout:
-/// - one JSON blob per server under `com.thisjellyfix.auth.session.<identity>`
-/// - an index (`com.thisjellyfix.auth.sessionIndex`) with the identities that
+/// - one JSON blob per server under `com.thisframe.auth.session.<identity>`
+/// - an index (`com.thisframe.auth.sessionIndex`) with the identities that
 ///   have a blob, so `deleteAll` never has to enumerate the whole Keychain.
 ///
 /// No token ever touches `UserDefaults`; everything stays in the Keychain.
 public enum ServerSessionStore {
-    public static let keyPrefix = "com.thisjellyfix.auth.session."
-    public static let indexKey = "com.thisjellyfix.auth.sessionIndex"
+    public static let keyPrefix = "com.thisframe.auth.session."
+    public static let indexKey = "com.thisframe.auth.sessionIndex"
 
     /// Canonical identity of a server (lowercased, no trailing slash).
     public static func identity(for serverURL: URL) -> String {

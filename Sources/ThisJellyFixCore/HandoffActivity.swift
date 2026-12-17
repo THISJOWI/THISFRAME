@@ -15,13 +15,13 @@ public enum HandoffActivity {
     // MARK: Identifiers
 
     /// User is browsing the home library (catch-all, lowest priority).
-    public static let browsing  = "com.thisjellyfix.activity.browsing"
+    public static let browsing  = "com.thisframe.activity.browsing"
 
     /// User is looking at a media item's detail screen.
-    public static let detail    = "com.thisjellyfix.activity.detail"
+    public static let detail    = "com.thisframe.activity.detail"
 
     /// User is actively playing a media item.
-    public static let playing   = "com.thisjellyfix.activity.playing"
+    public static let playing   = "com.thisframe.activity.playing"
 
     // MARK: UserInfo keys
 

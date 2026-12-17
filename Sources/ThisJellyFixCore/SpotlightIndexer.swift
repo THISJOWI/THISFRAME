@@ -14,7 +14,7 @@ import Foundation
 public final class SpotlightIndexer: Sendable {
 
     /// Domain that groups all THISFRAME items so we can delete them in bulk.
-    public static let domainIdentifier = "com.thisjellyfix.library"
+    public static let domainIdentifier = "com.thisframe.library"
 
     public static let shared = SpotlightIndexer()
     private init() {}
