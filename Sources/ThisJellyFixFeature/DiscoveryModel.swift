@@ -8,9 +8,8 @@ import ThisJellyFixDiscovery
 /// `DiscoveryLoader` (row/search shaping) and `DownloadCoordinator`
 /// (submit/refresh), both covered by tests.
 @MainActor
-
 @Observable
-public final class DiscoveryModel: ObservableObject {
+public final class DiscoveryModel {
     // Home
     public private(set) var rows: [CatalogRow] = []
     public private(set) var isLoadingRows = false

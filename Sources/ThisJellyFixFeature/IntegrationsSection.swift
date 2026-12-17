@@ -14,8 +14,11 @@ import UIKit
 /// straight to the Keychain through `IntegrationConfig`.
 struct IntegrationsSection: View {
     @Environment(DiscoveryModel.self) private var discovery: DiscoveryModel
-    @AppStorage(IntegrationConfig.DefaultsKey.radarrURL) private var radarrURL = ""
-    @AppStorage(IntegrationConfig.DefaultsKey.sonarrURL) private var sonarrURL = ""
+    /// Editable text, mirrored from `IntegrationConfig` on appear. The config
+    /// is the single source of truth: nothing here reads `UserDefaults`
+    /// directly, so the UI and the rest of the app can never disagree.
+    @State private var radarrURL = ""
+    @State private var sonarrURL = ""
 
     @State private var tmdbKey = ""
     @State private var radarrKey = ""
@@ -345,7 +348,9 @@ struct IntegrationsSection: View {
 
     private func load() {
         tmdbKey = config.tmdbApiKey ?? ""
+        radarrURL = config.radarrURL?.absoluteString ?? ""
         radarrKey = config.radarrApiKey ?? ""
+        sonarrURL = config.sonarrURL?.absoluteString ?? ""
         sonarrKey = config.sonarrApiKey ?? ""
         LocalNetworkAuthorizer.shared.triggerPrompt()
     }

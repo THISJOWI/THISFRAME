@@ -105,10 +105,11 @@ struct PlayerView: View {
     /// Subtitle size preference (UserDefaults key from SubtitleSizeSettings).
     /// @AppStorage watches UserDefaults live — the overlay updates the moment
     /// the user changes it in Settings without restarting playback.
-    @AppStorage(SubtitleSizeSettings.Key.relativeSize) private var subtitleSizeRaw: Double = 1.0
+    @AppStorage(SubtitleSizeSettings.Key.relativeSize)
+    private var subtitleSizeRaw: Double = SubtitleSizeSettings.defaultRelativeSize.rawValue
     /// Seek step preferences — persisted and live-reloaded while playing.
-    @AppStorage(SeekSettings.Key.forward) private var seekForwardRaw: Int = 30
-    @AppStorage(SeekSettings.Key.backward) private var seekBackwardRaw: Int = 15
+    @AppStorage(SeekSettings.Key.forward) private var seekForwardRaw = SeekSettings.defaultForwardSeconds
+    @AppStorage(SeekSettings.Key.backward) private var seekBackwardRaw = SeekSettings.defaultBackwardSeconds
 
     private var seekForwardSeconds: Int {
         SeekSettings(forwardSeconds: seekForwardRaw, backwardSeconds: seekBackwardRaw).forwardSeconds
@@ -2031,8 +2032,8 @@ private struct PostPlaybackOverlay: View {
 private struct PlaybackSettingsSheet: View {
     @Bindable var viewModel: PlayerViewModel
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(SeekSettings.Key.forward) private var forwardSeconds: Int = 30
-    @AppStorage(SeekSettings.Key.backward) private var backwardSeconds: Int = 15
+    @AppStorage(SeekSettings.Key.forward) private var forwardSeconds = SeekSettings.defaultForwardSeconds
+    @AppStorage(SeekSettings.Key.backward) private var backwardSeconds = SeekSettings.defaultBackwardSeconds
 
     var body: some View {
         NavigationStack {

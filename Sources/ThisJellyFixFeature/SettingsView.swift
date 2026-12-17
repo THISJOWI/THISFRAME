@@ -52,7 +52,7 @@ private struct SettingsGroupHeader: View {
 /// leaves the scheme to the operating system instead of forcing one.
 struct AppearanceSettingsSection: View {
     @AppStorage(AppearanceSettings.Key.appearance)
-    private var rawAppearance: String = AppearanceSettings.Appearance.system.rawValue
+    private var rawAppearance: String = AppearanceSettings.defaultAppearance.rawValue
 
     private var selection: Binding<AppearanceSettings.Appearance> {
         Binding(
@@ -126,9 +126,9 @@ struct DiagnosticsSection: View {
 struct SkipSettingsSection: View {
     // @AppStorage inside @Observable-adjacent views: plain @State-free view,
     // so no @ObservationIgnored needed here.
-    @AppStorage(SkipSettings.Key.autoSkip) private var autoSkip = true
-    @AppStorage(SkipSettings.Key.intro) private var introEnabled = true
-    @AppStorage(SkipSettings.Key.recap) private var recapEnabled = true
+    @AppStorage(SkipSettings.Key.autoSkip) private var autoSkip = SkipSettings.defaults.autoSkip
+    @AppStorage(SkipSettings.Key.intro) private var introEnabled = SkipSettings.defaults.introEnabled
+    @AppStorage(SkipSettings.Key.recap) private var recapEnabled = SkipSettings.defaults.recapEnabled
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -160,8 +160,8 @@ struct SkipSettingsSection: View {
 /// User-selected skip amounts for the backward/forward buttons, double tap
 /// and keyboard/remote transport. Shared by the player settings sheet.
 struct SeekSettingsSection: View {
-    @AppStorage(SeekSettings.Key.forward) private var forwardSeconds = 30
-    @AppStorage(SeekSettings.Key.backward) private var backwardSeconds = 15
+    @AppStorage(SeekSettings.Key.forward) private var forwardSeconds = SeekSettings.defaultForwardSeconds
+    @AppStorage(SeekSettings.Key.backward) private var backwardSeconds = SeekSettings.defaultBackwardSeconds
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -278,7 +278,8 @@ struct LanguageSettingsSection: View {
 struct SubtitleSizeSettingsSection: View {
     /// The raw Double value (e.g. 1.0, 1.35) stored via @AppStorage.
     /// Bridged to SubtitleSizeSettings.RelativeSize in the picker.
-    @AppStorage(SubtitleSizeSettings.Key.relativeSize) private var rawSize: Double = 1.0
+    @AppStorage(SubtitleSizeSettings.Key.relativeSize)
+    private var rawSize: Double = SubtitleSizeSettings.defaultRelativeSize.rawValue
 
     private var selectedSize: SubtitleSizeSettings.RelativeSize {
         SubtitleSizeSettings.RelativeSize(rawValue: rawSize) ?? .medium

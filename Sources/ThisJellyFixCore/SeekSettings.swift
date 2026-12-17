@@ -11,19 +11,27 @@ public struct SeekSettings: Sendable, Equatable {
     public var forwardSeconds: Int
     public var backwardSeconds: Int
 
+    /// Single source of truth for the defaults: `@AppStorage` call sites must
+    /// use these instead of repeating the literals.
+    public static let defaultForwardSeconds = 30
+    public static let defaultBackwardSeconds = 15
+
     public enum Key {
         public static let forward = "seek.forwardSeconds"
         public static let backward = "seek.backwardSeconds"
     }
 
-    public init(forwardSeconds: Int = 30, backwardSeconds: Int = 15) {
-        self.forwardSeconds = Self.sanitize(forwardSeconds, fallback: 30)
-        self.backwardSeconds = Self.sanitize(backwardSeconds, fallback: 15)
+    public init(
+        forwardSeconds: Int = defaultForwardSeconds,
+        backwardSeconds: Int = defaultBackwardSeconds
+    ) {
+        self.forwardSeconds = Self.sanitize(forwardSeconds, fallback: Self.defaultForwardSeconds)
+        self.backwardSeconds = Self.sanitize(backwardSeconds, fallback: Self.defaultBackwardSeconds)
     }
 
     public static func current(_ defaults: UserDefaults = .standard) -> SeekSettings {
-        let forward = defaults.object(forKey: Key.forward) as? Int ?? 30
-        let backward = defaults.object(forKey: Key.backward) as? Int ?? 15
+        let forward = defaults.object(forKey: Key.forward) as? Int ?? defaultForwardSeconds
+        let backward = defaults.object(forKey: Key.backward) as? Int ?? defaultBackwardSeconds
         return SeekSettings(forwardSeconds: forward, backwardSeconds: backward)
     }
 

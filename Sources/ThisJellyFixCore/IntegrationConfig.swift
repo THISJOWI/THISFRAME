@@ -19,19 +19,27 @@ public struct IntegrationConfig: Sendable {
         public static let sonarrApiKey = "com.thisjellyfix.integration.sonarrApiKey"
     }
 
-    /// Suite identifier for the shared App Group — matches the entitlements
-    /// and `KeychainConstants.accessGroup` without the `group.` prefix.
-    public static let appGroupSuite = "group.com.thisjellyfix"
+    /// Suite identifier for the shared App Group. Kept as an alias of
+    /// `AppGroup.identifier` for callers that already reference it.
+    public static let appGroupSuite = AppGroup.identifier
 
+    /// The only `UserDefaults` this type reads or writes: the App Group suite
+    /// (or whatever store the caller injects).
     private let defaults: UserDefaults
     private let keychain: any KeychainStoring
 
+    /// - Parameter legacyDefaults: pre-App-Group store. Its URL values are
+    ///   copied into `defaults` once and then removed, so a device upgrading
+    ///   from an older build keeps its Radarr/Sonarr endpoints without two
+    ///   stores that can diverge.
     public init(
-        defaults: UserDefaults = UserDefaults(suiteName: appGroupSuite) ?? .standard,
-        keychain: any KeychainStoring = KeychainStore(service: "com.thisjellyfix.integration")
+        defaults: UserDefaults = AppGroup.sharedDefaults,
+        keychain: any KeychainStoring = KeychainStore(service: "com.thisjellyfix.integration"),
+        legacyDefaults: UserDefaults = .standard
     ) {
         self.defaults = defaults
         self.keychain = keychain
+        Self.migrateLegacyURLs(from: legacyDefaults, to: defaults)
     }
 
     // MARK: - TMDB
@@ -47,13 +55,8 @@ public struct IntegrationConfig: Sendable {
     // MARK: - Radarr
 
     public var radarrURL: URL? {
-        get {
-            url(defaults.string(forKey: DefaultsKey.radarrURL) ?? UserDefaults.standard.string(forKey: DefaultsKey.radarrURL))
-        }
-        nonmutating set {
-            defaults.set(newValue?.absoluteString, forKey: DefaultsKey.radarrURL)
-            UserDefaults.standard.set(newValue?.absoluteString, forKey: DefaultsKey.radarrURL)
-        }
+        get { url(defaults.string(forKey: DefaultsKey.radarrURL)) }
+        nonmutating set { defaults.set(newValue?.absoluteString, forKey: DefaultsKey.radarrURL) }
     }
 
     public var radarrApiKey: String? {
@@ -64,13 +67,8 @@ public struct IntegrationConfig: Sendable {
     // MARK: - Sonarr
 
     public var sonarrURL: URL? {
-        get {
-            url(defaults.string(forKey: DefaultsKey.sonarrURL) ?? UserDefaults.standard.string(forKey: DefaultsKey.sonarrURL))
-        }
-        nonmutating set {
-            defaults.set(newValue?.absoluteString, forKey: DefaultsKey.sonarrURL)
-            UserDefaults.standard.set(newValue?.absoluteString, forKey: DefaultsKey.sonarrURL)
-        }
+        get { url(defaults.string(forKey: DefaultsKey.sonarrURL)) }
+        nonmutating set { defaults.set(newValue?.absoluteString, forKey: DefaultsKey.sonarrURL) }
     }
 
     public var sonarrApiKey: String? {
@@ -126,6 +124,22 @@ public struct IntegrationConfig: Sendable {
     }
 
     // MARK: - Private
+
+    /// Move URL values written by older builds to the standard domain into
+    /// the canonical store. Idempotent: the canonical value always wins and
+    /// the legacy key is removed only after it was copied.
+    private static func migrateLegacyURLs(from legacy: UserDefaults, to canonical: UserDefaults) {
+        guard legacy !== canonical else { return }
+        for key in [DefaultsKey.radarrURL, DefaultsKey.sonarrURL] {
+            let legacyValue = legacy.object(forKey: key)
+            if canonical.object(forKey: key) == nil, let legacyValue {
+                canonical.set(legacyValue, forKey: key)
+            }
+            // Drop it even when the canonical value won: a stale legacy value
+            // would otherwise resurrect later if the canonical key is cleared.
+            if legacyValue != nil { legacy.removeObject(forKey: key) }
+        }
+    }
 
     private func setSecret(_ value: String?, key: String) {
         do {

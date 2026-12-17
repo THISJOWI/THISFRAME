@@ -30,9 +30,11 @@ public protocol JellyfinServerProbing: Sendable {
 }
 
 public struct JellyfinServerProbe: JellyfinServerProbing {
-    private let session: URLSession
+    /// Same injection point as every other Jellyfin client, so the probe can
+    /// be tested with a stub session and shares their transport semantics.
+    private let session: any JellyfinNetworkSession
 
-    public init(session: URLSession = .shared) {
+    public init(session: any JellyfinNetworkSession = URLSession.shared) {
         self.session = session
     }
 

@@ -62,6 +62,10 @@ public struct SkipSettings: Sendable, Equatable {
         public static let autoSkip = "skip.autoSkip"
     }
 
+    /// Single source of truth for the defaults: `@AppStorage` call sites read
+    /// them from here instead of repeating `true` / `5.0`.
+    public static let defaults = SkipSettings()
+
     public init(
         introEnabled: Bool = true,
         recapEnabled: Bool = true,

@@ -37,11 +37,15 @@ public struct SubtitleSizeSettings: Sendable, Equatable {
 
     // MARK: - Properties
 
+    /// Single source of truth for the default: `@AppStorage` call sites use
+    /// `defaultRelativeSize.rawValue` instead of repeating `1.0`.
+    public static let defaultRelativeSize: RelativeSize = .medium
+
     /// Multiplier applied to the subtitle renderer's base font size.
     /// 1.0 = default, 0.75 = smaller, 1.35 = larger, 1.75 = largest.
     public var relativeSize: RelativeSize
 
-    public init(relativeSize: RelativeSize = .medium) {
+    public init(relativeSize: RelativeSize = defaultRelativeSize) {
         self.relativeSize = relativeSize
     }
 
@@ -49,7 +53,7 @@ public struct SubtitleSizeSettings: Sendable, Equatable {
 
     public static func current(_ defaults: UserDefaults = .standard) -> SubtitleSizeSettings {
         let raw = defaults.double(forKey: Key.relativeSize)
-        let size = RelativeSize(rawValue: raw) ?? .medium
+        let size = RelativeSize(rawValue: raw) ?? defaultRelativeSize
         return SubtitleSizeSettings(relativeSize: size)
     }
 

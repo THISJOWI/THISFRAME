@@ -7,28 +7,25 @@ final class IntegrationConfigTests: XCTestCase {
     private var config: IntegrationConfig!
 
     private var suiteName: String!
+    /// Stand-in for the pre-App-Group standard domain. Never the real
+    /// `UserDefaults.standard`: the test host persists it across runs.
+    private var legacy: UserDefaults!
+    private var legacySuiteName: String!
 
     override func setUp() {
         super.setUp()
         suiteName = "IntegrationConfigTests.\(UUID().uuidString)"
+        legacySuiteName = "IntegrationConfigTests.legacy.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName)
+        legacy = UserDefaults(suiteName: legacySuiteName)
         keychain = InMemoryKeychain()
-        config = IntegrationConfig(defaults: defaults, keychain: keychain)
-        clearStandardURLKeys()
+        config = IntegrationConfig(defaults: defaults, keychain: keychain, legacyDefaults: legacy)
     }
 
     override func tearDown() {
         defaults.removePersistentDomain(forName: suiteName)
-        // Setters also mirror URLs into UserDefaults.standard (that is what
-        // @AppStorage reads). The test host's standard domain persists across
-        // runs, so without clearing it `testEmptyByDefault` failed on run 2+.
-        clearStandardURLKeys()
+        legacy.removePersistentDomain(forName: legacySuiteName)
         super.tearDown()
-    }
-
-    private func clearStandardURLKeys() {
-        UserDefaults.standard.removeObject(forKey: IntegrationConfig.DefaultsKey.radarrURL)
-        UserDefaults.standard.removeObject(forKey: IntegrationConfig.DefaultsKey.sonarrURL)
     }
 
     // MARK: - Empty by default
@@ -75,6 +72,52 @@ final class IntegrationConfigTests: XCTestCase {
     func testURLNormalizationAcceptsTrailingSlashAndMissingScheme() throws {
         config.radarrURL = try XCTUnwrap(URL(string: "http://radarr.local:7878/"))
         XCTAssertEqual(config.radarrURL?.absoluteString, "http://radarr.local:7878")
+    }
+
+    func testSettersDoNotWriteLegacyStore() {
+        config.radarrURL = URL(string: "http://r:7878")
+        config.sonarrURL = URL(string: "http://s:8989")
+        XCTAssertNil(legacy.object(forKey: IntegrationConfig.DefaultsKey.radarrURL))
+        XCTAssertNil(legacy.object(forKey: IntegrationConfig.DefaultsKey.sonarrURL))
+    }
+
+    // MARK: - Legacy migration
+
+    func testLegacyURLMigratesIntoCanonicalStore() {
+        legacy.set("http://old-radarr:7878", forKey: IntegrationConfig.DefaultsKey.radarrURL)
+        legacy.set("http://old-sonarr:8989", forKey: IntegrationConfig.DefaultsKey.sonarrURL)
+
+        let migrated = IntegrationConfig(defaults: defaults, keychain: keychain, legacyDefaults: legacy)
+
+        XCTAssertEqual(migrated.radarrURL, URL(string: "http://old-radarr:7878"))
+        XCTAssertEqual(migrated.sonarrURL, URL(string: "http://old-sonarr:8989"))
+        XCTAssertEqual(
+            defaults.string(forKey: IntegrationConfig.DefaultsKey.radarrURL),
+            "http://old-radarr:7878"
+        )
+        XCTAssertNil(legacy.object(forKey: IntegrationConfig.DefaultsKey.radarrURL))
+        XCTAssertNil(legacy.object(forKey: IntegrationConfig.DefaultsKey.sonarrURL))
+    }
+
+    func testCanonicalValueWinsAndLegacyIsDiscarded() {
+        defaults.set("http://new:7878", forKey: IntegrationConfig.DefaultsKey.radarrURL)
+        legacy.set("http://old:7878", forKey: IntegrationConfig.DefaultsKey.radarrURL)
+
+        let migrated = IntegrationConfig(defaults: defaults, keychain: keychain, legacyDefaults: legacy)
+
+        XCTAssertEqual(migrated.radarrURL, URL(string: "http://new:7878"))
+        // The stale legacy value is dropped so it cannot resurrect later.
+        XCTAssertNil(legacy.object(forKey: IntegrationConfig.DefaultsKey.radarrURL))
+    }
+
+    func testMigrationIsIdempotent() {
+        legacy.set("http://old:7878", forKey: IntegrationConfig.DefaultsKey.radarrURL)
+        _ = IntegrationConfig(defaults: defaults, keychain: keychain, legacyDefaults: legacy)
+
+        let second = IntegrationConfig(defaults: defaults, keychain: keychain, legacyDefaults: legacy)
+
+        XCTAssertEqual(second.radarrURL, URL(string: "http://old:7878"))
+        XCTAssertNil(legacy.object(forKey: IntegrationConfig.DefaultsKey.radarrURL))
     }
 
     // MARK: - Per-service keys

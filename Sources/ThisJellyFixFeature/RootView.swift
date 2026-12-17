@@ -62,7 +62,7 @@ public struct ThisFrameRootView: View {
     /// Appearance preference (Core). "system" leaves the color scheme to the
     /// OS — the app must not force a scheme in that mode.
     @AppStorage(AppearanceSettings.Key.appearance)
-    private var appearanceRaw: String = AppearanceSettings.Appearance.system.rawValue
+    private var appearanceRaw: String = AppearanceSettings.defaultAppearance.rawValue
 
     /// The scheme the app forces, or `nil` to follow the system.
     private var preferredColorScheme: ColorScheme? {

@@ -38,10 +38,14 @@ public struct AppearanceSettings: Sendable, Equatable {
 
     // MARK: - Properties
 
+    /// Single source of truth for the default: `@AppStorage` call sites use
+    /// `defaultAppearance.rawValue` instead of repeating `.system`.
+    public static let defaultAppearance: Appearance = .system
+
     /// The selected appearance.
     public var appearance: Appearance
 
-    public init(appearance: Appearance = .system) {
+    public init(appearance: Appearance = defaultAppearance) {
         self.appearance = appearance
     }
 
@@ -51,7 +55,7 @@ public struct AppearanceSettings: Sendable, Equatable {
     /// "follow the system" — never a forced scheme.
     public static func current(_ defaults: UserDefaults = .standard) -> AppearanceSettings {
         let raw = defaults.string(forKey: Key.appearance) ?? ""
-        return AppearanceSettings(appearance: Appearance(rawValue: raw) ?? .system)
+        return AppearanceSettings(appearance: Appearance(rawValue: raw) ?? defaultAppearance)
     }
 
     /// Writes the preference.

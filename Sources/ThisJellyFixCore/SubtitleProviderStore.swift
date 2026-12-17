@@ -17,13 +17,13 @@ public struct SubtitleProviderStore: Sendable {
     }
 
     /// Matches the entitlements and `IntegrationConfig.appGroupSuite`.
-    public static let appGroupSuite = "group.com.thisjellyfix"
+    public static let appGroupSuite = AppGroup.identifier
 
     private let defaults: UserDefaults
     private let keychain: any KeychainStoring
 
     public init(
-        defaults: UserDefaults = UserDefaults(suiteName: SubtitleProviderStore.appGroupSuite) ?? .standard,
+        defaults: UserDefaults = AppGroup.sharedDefaults,
         keychain: any KeychainStoring = KeychainStore(service: "com.thisjellyfix.subtitleproviders")
     ) {
         self.defaults = defaults
