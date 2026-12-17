@@ -135,7 +135,7 @@ public struct JellyfinSubtitleClient: Sendable {
     }
 
     private func authHeader(token: String) -> String {
-        "MediaBrowser Client=\"thisjellyfix\", Device=\"\(deviceOS)\", DeviceId=\"\(DeviceIdentifier().current())\", Version=\"0.1\", Token=\"\(token)\""
+        "MediaBrowser Client=\"thisframe\", Device=\"\(deviceOS)\", DeviceId=\"\(DeviceIdentifier().current())\", Version=\"0.1\", Token=\"\(token)\""
     }
 
     private var deviceOS: String {

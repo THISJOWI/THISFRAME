@@ -98,7 +98,7 @@ public struct JellyfinSegmentClient: JellyfinSegmentProviding {
         var request = URLRequest(url: url)
         request.timeoutInterval = 10
         request.setValue(
-            "MediaBrowser Client=\"thisjellyfix\", Device=\"\(deviceOS)\", DeviceId=\"\(DeviceIdentifier().current())\", Version=\"0.1\", Token=\"\(token)\"",
+            "MediaBrowser Client=\"thisframe\", Device=\"\(deviceOS)\", DeviceId=\"\(DeviceIdentifier().current())\", Version=\"0.1\", Token=\"\(token)\"",
             forHTTPHeaderField: "Authorization"
         )
 
