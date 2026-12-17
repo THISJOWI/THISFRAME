@@ -6,7 +6,7 @@ import Foundation
 
 public struct ResumePlaybackIntent: AppIntent {
     public static var title: LocalizedStringResource = "Continuar viendo"
-    public static var description = IntentDescription("Abre THISJELLYFIX y continúa viendo tu contenido pendiente.")
+    public static var description = IntentDescription("Abre THISFRAME y continúa viendo tu contenido pendiente.")
     public static var openAppWhenRun: Bool = true
 
     public init() {}
@@ -19,7 +19,7 @@ public struct ResumePlaybackIntent: AppIntent {
 
 // MARK: - AppShortcutsProvider
 
-public struct ThisJellyFixShortcuts: AppShortcutsProvider {
+public struct ThisFrameShortcuts: AppShortcutsProvider {
     public static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: ResumePlaybackIntent(),

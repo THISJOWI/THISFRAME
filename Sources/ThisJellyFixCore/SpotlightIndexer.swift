@@ -13,7 +13,7 @@ import Foundation
 /// the system fetches them lazily from the `thumbnailURL` if provided.
 public final class SpotlightIndexer: Sendable {
 
-    /// Domain that groups all THISJELLYFIX items so we can delete them in bulk.
+    /// Domain that groups all THISFRAME items so we can delete them in bulk.
     public static let domainIdentifier = "com.thisjellyfix.library"
 
     public static let shared = SpotlightIndexer()
@@ -73,7 +73,7 @@ public final class SpotlightIndexer: Sendable {
         #endif
     }
 
-    /// Removes all previously indexed THISJELLYFIX items (e.g. on logout).
+    /// Removes all previously indexed THISFRAME items (e.g. on logout).
     public func deleteAll() {
         #if canImport(CoreSpotlight) && !os(tvOS)
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.domainIdentifier]) { _ in }

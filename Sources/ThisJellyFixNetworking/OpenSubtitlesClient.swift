@@ -63,7 +63,7 @@ public struct OpenSubtitlesClient: Sendable {
 
     /// Identifies the app to the API. The API requires a `User-Agent` and
     /// blocks the generic ones.
-    public static let userAgent = "ThisJellyFix v1.0 (+https://github.com/THISJOWI/THISJELLYFIX)"
+    public static let userAgent = "ThisFrame v1.0 (+https://github.com/THISJOWI/THISFRAME)"
 
     /// Title used by the "probar conexión" button. A real, stable search
     /// proves the key works instead of just pinging the host.

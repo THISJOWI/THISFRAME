@@ -937,7 +937,7 @@ private struct ServerConnectionView: View {
                     .shadow(color: MareaTheme.Colors.accent.opacity(0.3), radius: 12)
 
                 VStack(spacing: 8) {
-                    Text("THISJELLYFIX")
+                    Text("THISFRAME")
                         .font(.largeTitle.bold())
                     Text("Tu biblioteca. A tu manera.")
                         .foregroundStyle(.secondary)
