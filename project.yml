@@ -1,4 +1,4 @@
-name: thisjellyfix
+name: thisframe
 options:
   bundleIdPrefix: com.thisframe
   deploymentTarget:
@@ -58,7 +58,7 @@ targets:
       - target: Playback-iOS
       - target: Discovery-iOS
     settings: { base: { PRODUCT_MODULE_NAME: ThisFrameFeature, PRODUCT_NAME: ThisFrameFeature } }
-  thisjellyfix-iOS:
+  thisframe-iOS:
     type: application
     platform: iOS
     sources: [Apps/iOS]
@@ -120,7 +120,7 @@ targets:
       - target: Playback-macOS
       - target: Discovery-macOS
     settings: { base: { PRODUCT_MODULE_NAME: ThisFrameFeature, PRODUCT_NAME: ThisFrameFeature } }
-  thisjellyfix-macOS:
+  thisframe-macOS:
     type: application
     platform: macOS
     sources: [Apps/macOS]
@@ -175,7 +175,7 @@ targets:
       - target: Playback-tvOS
       - target: Discovery-tvOS
     settings: { base: { PRODUCT_MODULE_NAME: ThisFrameFeature, PRODUCT_NAME: ThisFrameFeature } }
-  thisjellyfix-tvOS:
+  thisframe-tvOS:
     type: application
     platform: tvOS
     sources:
@@ -252,7 +252,7 @@ targets:
       - target: Playback-visionOS
       - target: Discovery-visionOS
     settings: { base: { PRODUCT_MODULE_NAME: ThisFrameFeature, PRODUCT_NAME: ThisFrameFeature } }
-  thisjellyfix-visionOS:
+  thisframe-visionOS:
     type: application
     platform: visionOS
     sources: [Apps/visionOS]

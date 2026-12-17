@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROJECT="$ROOT/thisjellyfix.xcodeproj"
+PROJECT="$ROOT/thisframe.xcodeproj"
 ACTION="${1:-run}"
 PLATFORM="${2:-ios}"
 DEVICE_ID="${DEVICE_ID:-}"
@@ -21,10 +21,10 @@ EOF
 
 [[ "$ACTION" == build || "$ACTION" == run || "$ACTION" == hub ]] || { usage >&2; exit 2; }
 case "$PLATFORM" in
-  ios) SCHEME="thisjellyfix-iOS"; XCODE_PLATFORM="iOS"; BUNDLE_ID="com.thisframe.ios" ;;
-  macos) SCHEME="thisjellyfix-macOS"; XCODE_PLATFORM="macOS"; BUNDLE_ID="com.thisframe.macos" ;;
-  tvos) SCHEME="thisjellyfix-tvOS"; XCODE_PLATFORM="tvOS"; BUNDLE_ID="com.thisframe.tvos" ;;
-  visionos) SCHEME="thisjellyfix-visionOS"; XCODE_PLATFORM="visionOS"; BUNDLE_ID="com.thisframe.visionos" ;;
+  ios) SCHEME="thisframe-iOS"; XCODE_PLATFORM="iOS"; BUNDLE_ID="com.thisframe.ios" ;;
+  macos) SCHEME="thisframe-macOS"; XCODE_PLATFORM="macOS"; BUNDLE_ID="com.thisframe.macos" ;;
+  tvos) SCHEME="thisframe-tvOS"; XCODE_PLATFORM="tvOS"; BUNDLE_ID="com.thisframe.tvos" ;;
+  visionos) SCHEME="thisframe-visionOS"; XCODE_PLATFORM="visionOS"; BUNDLE_ID="com.thisframe.visionos" ;;
   *) usage >&2; exit 2 ;;
 esac
 
