@@ -1,5 +1,5 @@
 import SwiftUI
-import ThisJellyFixFeature
+import ThisFrameFeature
 
 @main
 struct ThisFrameIOSApp: App {

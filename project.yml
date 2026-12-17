@@ -24,40 +24,40 @@ targets:
   Core-iOS:
     type: framework
     platform: iOS
-    sources: [Sources/ThisJellyFixCore]
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixCore, PRODUCT_NAME: ThisJellyFixCore } }
+    sources: [Sources/ThisFrameCore]
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameCore, PRODUCT_NAME: ThisFrameCore } }
   Networking-iOS:
     type: framework
     platform: iOS
-    sources: [Sources/ThisJellyFixNetworking]
+    sources: [Sources/ThisFrameNetworking]
     dependencies: [{ target: Core-iOS }]
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixNetworking, PRODUCT_NAME: ThisJellyFixNetworking } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameNetworking, PRODUCT_NAME: ThisFrameNetworking } }
   Discovery-iOS:
     type: framework
     platform: iOS
-    sources: [Sources/ThisJellyFixDiscovery]
+    sources: [Sources/ThisFrameDiscovery]
     dependencies:
       - target: Core-iOS
       - target: Networking-iOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixDiscovery, PRODUCT_NAME: ThisJellyFixDiscovery } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameDiscovery, PRODUCT_NAME: ThisFrameDiscovery } }
   Playback-iOS:
     type: framework
     platform: iOS
-    sources: [Sources/ThisJellyFixPlayback]
+    sources: [Sources/ThisFramePlayback]
     dependencies:
       - target: Core-iOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixPlayback, PRODUCT_NAME: ThisJellyFixPlayback } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFramePlayback, PRODUCT_NAME: ThisFramePlayback } }
   Feature-iOS:
     type: framework
     platform: iOS
-    sources: [Sources/ThisJellyFixFeature]
+    sources: [Sources/ThisFrameFeature]
     resources: [Assets.xcassets]
     dependencies:
       - target: Core-iOS
       - target: Networking-iOS
       - target: Playback-iOS
       - target: Discovery-iOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixFeature, PRODUCT_NAME: ThisJellyFixFeature } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameFeature, PRODUCT_NAME: ThisFrameFeature } }
   thisjellyfix-iOS:
     type: application
     platform: iOS
@@ -86,40 +86,40 @@ targets:
   Core-macOS:
     type: framework
     platform: macOS
-    sources: [Sources/ThisJellyFixCore]
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixCore, PRODUCT_NAME: ThisJellyFixCore } }
+    sources: [Sources/ThisFrameCore]
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameCore, PRODUCT_NAME: ThisFrameCore } }
   Networking-macOS:
     type: framework
     platform: macOS
-    sources: [Sources/ThisJellyFixNetworking]
+    sources: [Sources/ThisFrameNetworking]
     dependencies: [{ target: Core-macOS }]
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixNetworking, PRODUCT_NAME: ThisJellyFixNetworking } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameNetworking, PRODUCT_NAME: ThisFrameNetworking } }
   Discovery-macOS:
     type: framework
     platform: macOS
-    sources: [Sources/ThisJellyFixDiscovery]
+    sources: [Sources/ThisFrameDiscovery]
     dependencies:
       - target: Core-macOS
       - target: Networking-macOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixDiscovery, PRODUCT_NAME: ThisJellyFixDiscovery } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameDiscovery, PRODUCT_NAME: ThisFrameDiscovery } }
   Playback-macOS:
     type: framework
     platform: macOS
-    sources: [Sources/ThisJellyFixPlayback]
+    sources: [Sources/ThisFramePlayback]
     dependencies:
       - target: Core-macOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixPlayback, PRODUCT_NAME: ThisJellyFixPlayback } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFramePlayback, PRODUCT_NAME: ThisFramePlayback } }
   Feature-macOS:
     type: framework
     platform: macOS
-    sources: [Sources/ThisJellyFixFeature]
+    sources: [Sources/ThisFrameFeature]
     resources: [Assets.xcassets]
     dependencies:
       - target: Core-macOS
       - target: Networking-macOS
       - target: Playback-macOS
       - target: Discovery-macOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixFeature, PRODUCT_NAME: ThisJellyFixFeature } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameFeature, PRODUCT_NAME: ThisFrameFeature } }
   thisjellyfix-macOS:
     type: application
     platform: macOS
@@ -141,40 +141,40 @@ targets:
   Core-tvOS:
     type: framework
     platform: tvOS
-    sources: [Sources/ThisJellyFixCore]
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixCore, PRODUCT_NAME: ThisJellyFixCore } }
+    sources: [Sources/ThisFrameCore]
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameCore, PRODUCT_NAME: ThisFrameCore } }
   Networking-tvOS:
     type: framework
     platform: tvOS
-    sources: [Sources/ThisJellyFixNetworking]
+    sources: [Sources/ThisFrameNetworking]
     dependencies: [{ target: Core-tvOS }]
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixNetworking, PRODUCT_NAME: ThisJellyFixNetworking } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameNetworking, PRODUCT_NAME: ThisFrameNetworking } }
   Discovery-tvOS:
     type: framework
     platform: tvOS
-    sources: [Sources/ThisJellyFixDiscovery]
+    sources: [Sources/ThisFrameDiscovery]
     dependencies:
       - target: Core-tvOS
       - target: Networking-tvOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixDiscovery, PRODUCT_NAME: ThisJellyFixDiscovery } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameDiscovery, PRODUCT_NAME: ThisFrameDiscovery } }
   Playback-tvOS:
     type: framework
     platform: tvOS
-    sources: [Sources/ThisJellyFixPlayback]
+    sources: [Sources/ThisFramePlayback]
     dependencies:
       - target: Core-tvOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixPlayback, PRODUCT_NAME: ThisJellyFixPlayback } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFramePlayback, PRODUCT_NAME: ThisFramePlayback } }
   Feature-tvOS:
     type: framework
     platform: tvOS
-    sources: [Sources/ThisJellyFixFeature]
+    sources: [Sources/ThisFrameFeature]
     resources: [Assets.xcassets]
     dependencies:
       - target: Core-tvOS
       - target: Networking-tvOS
       - target: Playback-tvOS
       - target: Discovery-tvOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixFeature, PRODUCT_NAME: ThisJellyFixFeature } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameFeature, PRODUCT_NAME: ThisFrameFeature } }
   thisjellyfix-tvOS:
     type: application
     platform: tvOS
@@ -218,40 +218,40 @@ targets:
   Core-visionOS:
     type: framework
     platform: visionOS
-    sources: [Sources/ThisJellyFixCore]
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixCore, PRODUCT_NAME: ThisJellyFixCore } }
+    sources: [Sources/ThisFrameCore]
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameCore, PRODUCT_NAME: ThisFrameCore } }
   Networking-visionOS:
     type: framework
     platform: visionOS
-    sources: [Sources/ThisJellyFixNetworking]
+    sources: [Sources/ThisFrameNetworking]
     dependencies: [{ target: Core-visionOS }]
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixNetworking, PRODUCT_NAME: ThisJellyFixNetworking } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameNetworking, PRODUCT_NAME: ThisFrameNetworking } }
   Discovery-visionOS:
     type: framework
     platform: visionOS
-    sources: [Sources/ThisJellyFixDiscovery]
+    sources: [Sources/ThisFrameDiscovery]
     dependencies:
       - target: Core-visionOS
       - target: Networking-visionOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixDiscovery, PRODUCT_NAME: ThisJellyFixDiscovery } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameDiscovery, PRODUCT_NAME: ThisFrameDiscovery } }
   Playback-visionOS:
     type: framework
     platform: visionOS
-    sources: [Sources/ThisJellyFixPlayback]
+    sources: [Sources/ThisFramePlayback]
     dependencies:
       - target: Core-visionOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixPlayback, PRODUCT_NAME: ThisJellyFixPlayback } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFramePlayback, PRODUCT_NAME: ThisFramePlayback } }
   Feature-visionOS:
     type: framework
     platform: visionOS
-    sources: [Sources/ThisJellyFixFeature]
+    sources: [Sources/ThisFrameFeature]
     resources: [Assets.xcassets]
     dependencies:
       - target: Core-visionOS
       - target: Networking-visionOS
       - target: Playback-visionOS
       - target: Discovery-visionOS
-    settings: { base: { PRODUCT_MODULE_NAME: ThisJellyFixFeature, PRODUCT_NAME: ThisJellyFixFeature } }
+    settings: { base: { PRODUCT_MODULE_NAME: ThisFrameFeature, PRODUCT_NAME: ThisFrameFeature } }
   thisjellyfix-visionOS:
     type: application
     platform: visionOS

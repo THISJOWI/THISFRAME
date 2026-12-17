@@ -1,7 +1,7 @@
 import Foundation
 import TVServices
-import ThisJellyFixCore
-import ThisJellyFixNetworking
+import ThisFrameCore
+import ThisFrameNetworking
 
 /// Top Shelf carousel shown behind THISFRAME on the Apple TV home screen:
 /// the series of the connected Jellyfin library, most recently watched first.

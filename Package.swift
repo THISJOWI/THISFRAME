@@ -2,7 +2,7 @@
 import PackageDescription
 
 let package = Package(
-    name: "ThisJellyFix",
+    name: "ThisFrame",
     platforms: [
         .iOS(.v17),
         .macOS(.v14),
@@ -10,32 +10,32 @@ let package = Package(
         .visionOS(.v1)
     ],
     products: [
-        .library(name: "ThisJellyFixFeature", targets: ["ThisJellyFixFeature"]),
-        .library(name: "ThisJellyFixPlayback", targets: ["ThisJellyFixPlayback"])
+        .library(name: "ThisFrameFeature", targets: ["ThisFrameFeature"]),
+        .library(name: "ThisFramePlayback", targets: ["ThisFramePlayback"])
     ],
     dependencies: [],
     targets: [
-        .target(name: "ThisJellyFixCore"),
-        .target(name: "ThisJellyFixNetworking", dependencies: ["ThisJellyFixCore"]),
-        .target(name: "ThisJellyFixDiscovery", dependencies: ["ThisJellyFixCore", "ThisJellyFixNetworking"]),
+        .target(name: "ThisFrameCore"),
+        .target(name: "ThisFrameNetworking", dependencies: ["ThisFrameCore"]),
+        .target(name: "ThisFrameDiscovery", dependencies: ["ThisFrameCore", "ThisFrameNetworking"]),
         .target(
-            name: "ThisJellyFixFeature",
-            dependencies: ["ThisJellyFixCore", "ThisJellyFixNetworking", "ThisJellyFixPlayback", "ThisJellyFixDiscovery"]
+            name: "ThisFrameFeature",
+            dependencies: ["ThisFrameCore", "ThisFrameNetworking", "ThisFramePlayback", "ThisFrameDiscovery"]
         ),
-        .target(name: "ThisJellyFixPlayback", dependencies: ["ThisJellyFixCore"]),
-        .testTarget(name: "ThisJellyFixCoreTests", dependencies: ["ThisJellyFixCore"]),
-        .testTarget(name: "ThisJellyFixPlaybackTests", dependencies: ["ThisJellyFixPlayback"]),
+        .target(name: "ThisFramePlayback", dependencies: ["ThisFrameCore"]),
+        .testTarget(name: "ThisFrameCoreTests", dependencies: ["ThisFrameCore"]),
+        .testTarget(name: "ThisFramePlaybackTests", dependencies: ["ThisFramePlayback"]),
         .testTarget(
-            name: "ThisJellyFixNetworkingTests",
-            dependencies: ["ThisJellyFixNetworking"]
-        ),
-        .testTarget(
-            name: "ThisJellyFixDiscoveryTests",
-            dependencies: ["ThisJellyFixDiscovery", "ThisJellyFixNetworking", "ThisJellyFixCore"]
+            name: "ThisFrameNetworkingTests",
+            dependencies: ["ThisFrameNetworking"]
         ),
         .testTarget(
-            name: "ThisJellyFixFeatureTests",
-            dependencies: ["ThisJellyFixFeature", "ThisJellyFixCore", "ThisJellyFixNetworking", "ThisJellyFixPlayback"]
+            name: "ThisFrameDiscoveryTests",
+            dependencies: ["ThisFrameDiscovery", "ThisFrameNetworking", "ThisFrameCore"]
+        ),
+        .testTarget(
+            name: "ThisFrameFeatureTests",
+            dependencies: ["ThisFrameFeature", "ThisFrameCore", "ThisFrameNetworking", "ThisFramePlayback"]
         )
     ]
 )
