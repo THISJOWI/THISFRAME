@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="icono.png" width="120" alt="ThisJellyFix icon" />
+  <img src="icono.png" width="120" alt="ThisFrame icon" />
 </p>
 
-<h1 align="center">ThisJellyFix</h1>
+<h1 align="center">ThisFrame</h1>
 
 <p align="center">
   Native Jellyfin client for Apple platforms, with a cinematic experience called <strong>La Marea</strong>.
@@ -11,25 +11,25 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/THISJOWI/THISJELLYFIX/actions/workflows/ci.yml"><img src="https://github.com/THISJOWI/THISJELLYFIX/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/THISJOWI/THISFRAME/actions/workflows/ci.yml"><img src="https://github.com/THISJOWI/THISFRAME/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   <img src="https://img.shields.io/badge/Swift-5.10-orange?logo=swift" alt="Swift 5.10" />
   <img src="https://img.shields.io/badge/iOS-17%2B-blue?logo=apple" alt="iOS 17+" />
   <img src="https://img.shields.io/badge/macOS-14%2B-blue?logo=apple" alt="macOS 14+" />
   <img src="https://img.shields.io/badge/tvOS-17%2B-black?logo=apple" alt="tvOS 17+" />
   <img src="https://img.shields.io/badge/visionOS-1%2B-purple?logo=apple" alt="visionOS 1+" />
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/THISJOWI/THISJELLYFIX" alt="License: MIT" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/THISJOWI/THISFRAME" alt="License: MIT" /></a>
   <img src="https://img.shields.io/badge/SPM-compatible-brightgreen" alt="SPM" />
   <img src="https://img.shields.io/badge/XcodeGen-required-lightgrey" alt="XcodeGen" />
   <br />
-  <img src="https://img.shields.io/github/stars/THISJOWI/THISJELLYFIX?style=social" alt="GitHub stars" />
-  <img src="https://img.shields.io/github/forks/THISJOWI/THISJELLYFIX?style=social" alt="GitHub forks" />
-  <img src="https://img.shields.io/github/issues/THISJOWI/THISJELLYFIX" alt="Open issues" />
-  <img src="https://img.shields.io/github/last-commit/THISJOWI/THISJELLYFIX" alt="Last commit" />
+  <img src="https://img.shields.io/github/stars/THISJOWI/THISFRAME?style=social" alt="GitHub stars" />
+  <img src="https://img.shields.io/github/forks/THISJOWI/THISFRAME?style=social" alt="GitHub forks" />
+  <img src="https://img.shields.io/github/issues/THISJOWI/THISFRAME" alt="Open issues" />
+  <img src="https://img.shields.io/github/last-commit/THISJOWI/THISFRAME" alt="Last commit" />
   <img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome" />
 </p>
 
 <p align="center">
-  <a href="#english">English</a> · <a href="#español">Español</a> · <a href="#faq--faq">FAQ</a> · <a href="https://github.com/THISJOWI/THISJELLYFIX/releases">Releases</a> · <a href="https://github.com/THISJOWI/THISJELLYFIX/discussions">Discussions</a>
+  <a href="#english">English</a> · <a href="#español">Español</a> · <a href="#faq--faq">FAQ</a> · <a href="https://github.com/THISJOWI/THISFRAME/releases">Releases</a> · <a href="https://github.com/THISJOWI/THISFRAME/discussions">Discussions</a>
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 ## Contents · Índice
 
 - [Demo](#demo)
-- [Why ThisJellyFix? · ¿Por qué?](#why-thisjellyfix--por-qué)
+- [Why ThisFrame? · ¿Por qué?](#why-thisframe--por-qué)
 - [English](#english)
 - [Español](#español)
 - [FAQ](#faq--faq)
@@ -52,9 +52,9 @@
 > Drop a 10–20s screen recording here: `Docs/screenshots/demo.gif` (iOS home → detail → play → quality picker). Keep < 5 MB.
 > Deja aquí grabación 10–20s: `Docs/screenshots/demo.gif`. Ver [Docs/screenshots/README.md](Docs/screenshots/README.md).
 
-## Why ThisJellyFix? · ¿Por qué?
+## Why ThisFrame? · ¿Por qué?
 
-| | ThisJellyFix | Jellyfin Mobile (official) | Swiftfin (community) |
+| | ThisFrame | Jellyfin Mobile (official) | Swiftfin (community) |
 |---|---|---|---|
 | Native SwiftUI, no webview | ✅ | ❌ (web wrapper) | ✅ |
 | iOS + macOS + tvOS + visionOS | ✅ | partial | partial (iOS/tvOS) |
@@ -70,7 +70,7 @@
 
 ## English
 
-**ThisJellyFix** is a native SwiftUI Jellyfin client for iOS, macOS, tvOS and visionOS. No web wrapper, no Electron — pure Apple frameworks (AVFoundation, SwiftUI, Keychain, Spotlight, App Intents).
+**ThisFrame** is a native SwiftUI Jellyfin client for iOS, macOS, tvOS and visionOS. No web wrapper, no Electron — pure Apple frameworks (AVFoundation, SwiftUI, Keychain, Spotlight, App Intents).
 
 ### Features
 
@@ -98,10 +98,10 @@
 Requirements: Xcode 16+, Swift 5.10, [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
-git clone https://github.com/THISJOWI/THISJELLYFIX.git
-cd THISJELLYFIX
+git clone https://github.com/THISJOWI/THISFRAME.git
+cd THISFRAME
 xcodegen
-open thisjellyfix.xcodeproj
+open thisframe.xcodeproj
 ```
 
 Run the target matching your device/simulator (iOS, macOS, tvOS, visionOS).
@@ -143,11 +143,11 @@ swift test
 ```
 Apps/            # SwiftUI entry points per platform (iOS, macOS, tvOS, visionOS)
 Sources/
-  ThisJellyFixCore/        # Domain: catalog, playback profile, subtitles, handoff, keychain
-  ThisJellyFixNetworking/  # Jellyfin API: auth, library, playback, subs, probe
-  ThisJellyFixDiscovery/   # Discovery, recommenders, downloads, TMDB, *Arr
-  ThisJellyFixFeature/     # SwiftUI: Marea UI, login, library, player, settings
-  ThisJellyFixPlayback/    # AVPlaybackEngine, NowPlaying, AirPlay state
+  ThisFrameCore/        # Domain: catalog, playback profile, subtitles, handoff, keychain
+  ThisFrameNetworking/  # Jellyfin API: auth, library, playback, subs, probe
+  ThisFrameDiscovery/   # Discovery, recommenders, downloads, TMDB, *Arr
+  ThisFrameFeature/     # SwiftUI: Marea UI, login, library, player, settings
+  ThisFramePlayback/    # AVPlaybackEngine, NowPlaying, AirPlay state
 Tests/           # Matching *Tests targets per module
 Docs/            # specs/, plans/, COMPATIBILITY.md
 ```
@@ -179,7 +179,7 @@ PRs welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md), open an issue first for bi
 
 ## Español
 
-**ThisJellyFix** es un cliente Jellyfin nativo en SwiftUI para iOS, macOS, tvOS y visionOS. Nada de webviews — frameworks Apple puros (AVFoundation, SwiftUI, Keychain, Spotlight, App Intents).
+**ThisFrame** es un cliente Jellyfin nativo en SwiftUI para iOS, macOS, tvOS y visionOS. Nada de webviews — frameworks Apple puros (AVFoundation, SwiftUI, Keychain, Spotlight, App Intents).
 
 ### Funcionalidades
 
@@ -203,10 +203,10 @@ Misma tabla de arriba. Placeholders hasta subir capturas reales.
 Requisitos: Xcode 16+, Swift 5.10, [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```bash
-git clone https://github.com/THISJOWI/THISJELLYFIX.git
-cd THISJELLYFIX
+git clone https://github.com/THISJOWI/THISFRAME.git
+cd THISFRAME
 xcodegen
-open thisjellyfix.xcodeproj
+open thisframe.xcodeproj
 ```
 
 Ejecuta el target de tu dispositivo/simulador. Módulos compartidos también por SPM:
@@ -246,7 +246,7 @@ Igual que arriba. PRs bienvenidos — lee [CONTRIBUTING.md](CONTRIBUTING.md).
 Yes/Sí. Probe `System/Info/Public`, then login. Multi-server supported.
 
 **TestFlight?**
-Planned. Track [releases](https://github.com/THISJOWI/THISJELLYFIX/releases). Placeholder:
+Planned. Track [releases](https://github.com/THISJOWI/THISFRAME/releases). Placeholder:
 `https://testflight.apple.com/join/XXXXXXX` (replace when public).
 
 **Why no video in simulator? / ¿Por qué falla vídeo en simulador?**
@@ -262,12 +262,12 @@ Keychain only (`KeychainStore`, `SavedServersStore`). Never logged.
 
 ## Star History
 
-[![Star History Chart](https://api.star-history.com/svg?repos=THISJOWI/THISJELLYFIX&type=Date)](https://star-history.com/#THISJOWI/THISJELLYFIX&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=THISJOWI/THISFRAME&type=Date)](https://star-history.com/#THISJOWI/THISFRAME&Date)
 
 ## Contributors
 
-<a href="https://github.com/THISJOWI/THISJELLYFIX/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=THISJOWI/THISJELLYFIX" alt="Contributors" />
+<a href="https://github.com/THISJOWI/THISFRAME/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=THISJOWI/THISFRAME" alt="Contributors" />
 </a>
 
 ## License · Licencia

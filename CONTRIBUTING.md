@@ -1,4 +1,4 @@
-# Contributing to ThisJellyFix
+# Contributing to ThisFrame
 
 Thanks for stopping by. Small focused PRs beat big rewrites.
 
