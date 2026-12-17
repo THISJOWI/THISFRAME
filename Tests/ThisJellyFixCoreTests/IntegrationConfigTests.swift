@@ -137,6 +137,22 @@ final class IntegrationConfigTests: XCTestCase {
         )
     }
 
+    /// Secrets belong to the Keychain only: no API key may ever appear in
+    /// either UserDefaults domain (that would leak it into backups/plists).
+    func testSecretsNeverLandInUserDefaults() {
+        config.tmdbApiKey = "tmdb-secret"
+        config.radarrApiKey = "radarr-secret"
+        config.sonarrApiKey = "sonarr-secret"
+
+        let stored = (Array(defaults.dictionaryRepresentation().values)
+            + Array(legacy.dictionaryRepresentation().values))
+            .compactMap { $0 as? String }
+
+        for secret in ["tmdb-secret", "radarr-secret", "sonarr-secret"] {
+            XCTAssertFalse(stored.contains(secret), "\(secret) leaked into UserDefaults")
+        }
+    }
+
     // MARK: - isConfigured
 
     func testServiceIsConfiguredOnlyWithURLAndKey() {
