@@ -1509,8 +1509,11 @@ final class PlayerViewModel {
     /// stopped (`isPlaying == false`) and the countdown still has to run.
     func tickAutoAdvance(delta: Double) {
         guard let remaining = autoAdvanceCountdown else { return }
-        // The player went away (dismissal/teardown) — nothing to advance.
-        guard playbackCompleted, !engineStopped else {
+        // The countdown can start with the credits (before the real end) or
+        // at the end itself. It only dies with the player or when the
+        // successor disappears; requiring `playbackCompleted` here erased a
+        // credits-armed countdown on its very first tick.
+        guard hasNextEpisode, onPlayNextEpisode != nil, !engineStopped else {
             autoAdvanceCountdown = nil
             return
         }

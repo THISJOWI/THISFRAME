@@ -653,8 +653,7 @@ struct PlayerView: View {
                 if let countdown = viewModel.autoAdvanceCountdown, viewModel.hasNextEpisode {
                     AutoAdvanceCard(
                         countdown: countdown,
-                        onPlayNow: { viewModel.playNextNow() },
-                        onCancel: { viewModel.cancelAutoAdvance() }
+                        onPlayNow: { viewModel.playNextNow() }
                     )
                     .transition(.opacity)
                     .padding(.trailing, 24)
@@ -1855,49 +1854,34 @@ private struct SeekIndicator: Equatable {
 
 // MARK: - Auto-advance Countdown Card
 
-/// Netflix-style "next episode" card shown after the real end of an episode
-/// with a successor. Two ways out: play now, or cancel (also reachable by
-/// tapping the screen anywhere).
+/// Netflix-style "next episode" card shown while the countdown runs. A
+/// single button: it advances now, and the countdown shows how long until it
+/// happens on its own. Tapping the screen anywhere still cancels it.
 private struct AutoAdvanceCard: View {
     let countdown: Double
     let onPlayNow: () -> Void
-    let onCancel: () -> Void
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 10) {
-            Text("Siguiente episodio en \(Int(countdown.rounded(.up)))s")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(.black.opacity(0.6), in: Capsule())
-
-            HStack(spacing: 10) {
-                Button(action: onPlayNow) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "forward.end.fill")
-                            .font(.subheadline)
-                        Text("Reproducir ahora")
-                            .font(.subheadline.weight(.semibold))
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
-                    .background(.gray.opacity(0.55), in: Capsule())
-                    .foregroundStyle(.white)
-                }
-                .buttonStyle(.plain)
-
-                Button(action: onCancel) {
-                    Text("Cancelar")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 12)
-                        .background(.black.opacity(0.5), in: Capsule())
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-                .buttonStyle(.plain)
+        Button(action: onPlayNow) {
+            HStack(spacing: 8) {
+                Image(systemName: "forward.end.fill")
+                    .font(.subheadline)
+                Text("Siguiente episodio")
+                    .font(.subheadline.weight(.semibold))
+                Text("\(Int(countdown.rounded(.up)))s")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(.white.opacity(0.18), in: Capsule())
             }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.black.opacity(0.6), in: Capsule())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Siguiente episodio en \(Int(countdown.rounded(.up))) segundos")
+        .accessibilityHint("Pasa ya al siguiente episodio")
     }
 }
 
