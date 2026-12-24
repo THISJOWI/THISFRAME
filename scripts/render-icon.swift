@@ -31,11 +31,13 @@ func triangle(_ vertices: [CGPoint], radius: CGFloat) -> CGPath {
     path.closeSubpath()
     return path
 }
-func glass(_ ctx: CGContext, path: CGPath, front: Bool) {
+func glass(_ ctx: CGContext, path: CGPath, front: Bool, light: Bool = false) {
     ctx.saveGState()
     ctx.addPath(path)
     ctx.clip()
-    gradient(ctx, front
+    gradient(ctx, light
+        ? [color(0xff5570, front ? 0.85 : 0.98), color(0xf21a42, front ? 0.76 : 0.95), color(0x9b082b, front ? 0.78 : 0.94), color(0xe9103b, front ? 0.84 : 0.96)]
+        : front
         ? [color(0xff4966, 0.96), color(0xe90032, 0.84), color(0x590318, 0.77), color(0xf90036, 0.88)]
         : [color(0xff3155, 0.98), color(0xa50729, 0.95), color(0x51071c, 0.94), color(0xf51a42, 0.96)],
         [0, 0.24, 0.68, 1], from: CGPoint(x: 260, y: 120), to: CGPoint(x: 620, y: 910))
@@ -76,6 +78,10 @@ func render(_ name: String, _ draw: (CGContext) -> Void) throws {
                         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     ctx.translateBy(x: 0, y: CGFloat(size))
     ctx.scaleBy(x: 1, y: -1)
+    // Keep a little more breathing room around the symbol.
+    let symbolScale: CGFloat = 0.80
+    ctx.translateBy(x: CGFloat(size) * (1 - symbolScale) / 2, y: CGFloat(size) * (1 - symbolScale) / 2)
+    ctx.scaleBy(x: symbolScale, y: symbolScale)
     draw(ctx)
     let image = ctx.makeImage()!
     let bitmap = NSBitmapImageRep(cgImage: image)
@@ -85,7 +91,9 @@ func render(_ name: String, _ draw: (CGContext) -> Void) throws {
 try render("Halo.png") { ctx in
     let glow = CGGradient(colorsSpace: space, colors: [color(0xd90035, 0.40), color(0xa90030, 0.17), color(0x78001d, 0)] as CFArray, locations: [0, 0.55, 1])!
     ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 485, y: 510), startRadius: 80,
-                           endCenter: CGPoint(x: 485, y: 510), endRadius: 500, options: [])
+                           endCenter: CGPoint(x: 485, y: 510), endRadius: 500, options: [.drawsBeforeStartLocation])
 }
 try render("Rear Glass.png") { glass($0, path: rear, front: false) }
 try render("Front Glass.png") { glass($0, path: front, front: true) }
+try render("Rear Glass Light.png") { glass($0, path: rear, front: false, light: true) }
+try render("Front Glass Light.png") { glass($0, path: front, front: true, light: true) }
