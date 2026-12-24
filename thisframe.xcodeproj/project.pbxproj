@@ -164,6 +164,7 @@
 		3D25101BA237123016BF730B /* TMDBMetadataProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29F00C8E2FE957FF3CC753C6 /* TMDBMetadataProvider.swift */; };
 		3D2EC2D186A04FA84ADFB425 /* CreateListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA30E4A56D901629A2292E22 /* CreateListView.swift */; };
 		3D45571D2F9865387333B1C8 /* MediaCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B829FFD5810910DD84306A6 /* MediaCardView.swift */; };
+		3D842BAECF983012EF867507 /* ThisFrame.icon in Resources */ = {isa = PBXBuildFile; fileRef = E7A94A792C124EE465BD5FBE /* ThisFrame.icon */; };
 		3E2E075997DD4142049094E4 /* LocalNetworkAuthorizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBBBAFD30C23D46D14927CD7 /* LocalNetworkAuthorizer.swift */; };
 		3EDFE66ABB4AA2F1B02D50FE /* JellyfinServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D9494E55234D83706FB31B /* JellyfinServer.swift */; };
 		3F3CAD97E2730E7C0FA76FEE /* DiscoveryRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC0F019476FC634CC6564D19 /* DiscoveryRowView.swift */; };
@@ -206,6 +207,7 @@
 		4D336D5A9ABB2E9183EF8F93 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C21B134C1043C70E5AB349 /* FavoritesView.swift */; };
 		4DC5F4F54A457A4F0EC71867 /* PlayerControlsOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF321110C2606467D88F7A65 /* PlayerControlsOverlay.swift */; };
 		4E3EF0FAE3462D9EDDEB53CC /* Core-visionOS.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8E6411A08AAB2626829F5D1B /* Core-visionOS.framework */; };
+		4ED4EC59EB7222320F2910AA /* ThisFrame.icon in Resources */ = {isa = PBXBuildFile; fileRef = E7A94A792C124EE465BD5FBE /* ThisFrame.icon */; };
 		4F617836604668099F52F854 /* JellyfinItemDetailClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A6A2A53517B8F70F41735FE /* JellyfinItemDetailClient.swift */; };
 		4FE5AE93EF578824BA7BC611 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C21B134C1043C70E5AB349 /* FavoritesView.swift */; };
 		501BB5CC97415DE9AF760768 /* SubtitleCue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B13C7FD5CAF3C613D9AF76 /* SubtitleCue.swift */; };
@@ -1282,6 +1284,7 @@
 		E308E561AE37735D4BA10FE4 /* Playback-iOS.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = "Playback-iOS.framework"; sourceTree = BUILT_PRODUCTS_DIR; };
 		E47A19B98403B66B2BE886FD /* AVPlayerCapability.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVPlayerCapability.swift; sourceTree = "<group>"; };
 		E5CAF03DAE355EBD740C4660 /* ProgressBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressBarView.swift; sourceTree = "<group>"; };
+		E7A94A792C124EE465BD5FBE /* ThisFrame.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = ThisFrame.icon; sourceTree = "<group>"; };
 		E8D61642BEFDD3189B0E5555 /* HomeActionPill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeActionPill.swift; sourceTree = "<group>"; };
 		E95027B51FB3C877DB6D3CA1 /* ChipView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChipView.swift; sourceTree = "<group>"; };
 		EA13CC4E3D0ACECAEEAABFAC /* Feature-macOS.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = "Feature-macOS.framework"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -1504,6 +1507,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		05BE8337704D9726C88C8164 /* IconArtwork */ = {
+			isa = PBXGroup;
+			children = (
+				E7A94A792C124EE465BD5FBE /* ThisFrame.icon */,
+			);
+			path = IconArtwork;
+			sourceTree = "<group>";
+		};
 		4F9861CB3DC6A6D6D6BDB185 /* ThisFrameCore */ = {
 			isa = PBXGroup;
 			children = (
@@ -1778,6 +1789,7 @@
 		DA7BA90DED93C69C56D31CD9 = {
 			isa = PBXGroup;
 			children = (
+				05BE8337704D9726C88C8164 /* IconArtwork */,
 				974B6DBC825796651200160F /* iOS */,
 				AC94E12931C4A6204CF61F83 /* macOS */,
 				4F9861CB3DC6A6D6D6BDB185 /* ThisFrameCore */,
@@ -2493,6 +2505,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AB472513D6D3B7D3BE2BDF3D /* Assets.xcassets in Resources */,
+				3D842BAECF983012EF867507 /* ThisFrame.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2501,6 +2514,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				1B630BD057B6CD40B887BD5D /* Assets.xcassets in Resources */,
+				4ED4EC59EB7222320F2910AA /* ThisFrame.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3519,7 +3533,7 @@
 		02BA2C18E375E89629EDD45C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-macOS";
+				ASSETCATALOG_COMPILER_APPICON_NAME = ThisFrame;
 				CODE_SIGN_ENTITLEMENTS = Apps/macOS/App.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -3698,7 +3712,7 @@
 		21DA759AA616C3A81603C685 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-macOS";
+				ASSETCATALOG_COMPILER_APPICON_NAME = ThisFrame;
 				CODE_SIGN_ENTITLEMENTS = Apps/macOS/App.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -3880,7 +3894,7 @@
 		390F0F7D8B88503F74FBDA47 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = ThisFrame;
 				CODE_SIGN_ENTITLEMENTS = Apps/iOS/App.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = Apps/iOS/Info.plist;
@@ -4409,7 +4423,7 @@
 		B3854371FCE7747D940A3E08 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = ThisFrame;
 				CODE_SIGN_ENTITLEMENTS = Apps/iOS/App.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				INFOPLIST_FILE = Apps/iOS/Info.plist;
