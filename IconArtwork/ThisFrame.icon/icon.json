@@ -1,49 +1,96 @@
 {
-  "fill" : {
-    "linear-gradient" : [
-      "srgb:0.10588,0.06275,0.09412,1.00000",
-      "srgb:0.01961,0.01569,0.03137,1.00000"
+  "fill": {
+    "linear-gradient": [
+      "srgb:0.98000,0.96000,0.97000,1.00000",
+      "srgb:0.83000,0.80000,0.84000,1.00000"
     ]
   },
-  "groups" : [
+  "groups": [
     {
-      "name" : "Front glass",
-      "layers" : [
+      "layers": [
         {
-          "name" : "Front play",
-          "image-name" : "Front Glass.png",
-          "glass" : true
+          "glass": true,
+          "image-name": "Front Glass.png",
+          "name": "Front play",
+          "position": {
+            "scale": 0.8,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
         }
       ],
-      "lighting" : "individual",
-      "specular" : true,
-      "shadow" : { "kind" : "neutral", "opacity" : 0.25 }
+      "lighting": "individual",
+      "name": "Front glass",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.25
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
     },
     {
-      "name" : "Rear glass",
-      "layers" : [
+      "layers": [
         {
-          "name" : "Rear play",
-          "image-name" : "Rear Glass.png",
-          "glass" : true
+          "glass": true,
+          "image-name": "Rear Glass.png",
+          "name": "Rear play",
+          "position": {
+            "scale": 0.95,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
         }
       ],
-      "lighting" : "individual",
-      "specular" : true,
-      "shadow" : { "kind" : "neutral", "opacity" : 0.18 }
+      "lighting": "individual",
+      "name": "Rear glass",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.18
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
     },
     {
-      "name" : "Ambient light",
-      "layers" : [
+      "layers": [
         {
-          "name" : "Crimson halo",
-          "image-name" : "Halo.png",
-          "glass" : false
+          "glass": false,
+          "image-name": "Halo.png",
+          "name": "Crimson halo"
         }
-      ]
+      ],
+      "name": "Ambient light",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
+      }
     }
   ],
-  "supported-platforms" : {
-    "squares" : "shared"
-  }
+  "supported-platforms": {
+    "squares": "shared"
+  },
+  "fill-specializations": [
+    {
+      "appearance": "dark",
+      "value": {
+        "linear-gradient": [
+          "srgb:0.10588,0.06275,0.09412,1.00000",
+          "srgb:0.01961,0.01569,0.03137,1.00000"
+        ]
+      }
+    }
+  ]
 }
